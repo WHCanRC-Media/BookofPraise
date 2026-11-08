@@ -3,7 +3,7 @@ verse = \lyricmode {
 Mak -- er of heaven and earth.
 And in Je -- sus Christ, his on -- ly be -- got -- ten Son, our Lord; 
 who was con -- ceived by the Ho -- ly Spir -- it, 
-born of the vir -- gin Ma -- ry;
+born of the vir -- gin Mar -- y;
 suf -- fered un -- der Pon -- tius Pi -- late;
 was cru -- ci -- fied, dead, and bur -- ied;
 he de -- scend -- ed in -- to hell; 

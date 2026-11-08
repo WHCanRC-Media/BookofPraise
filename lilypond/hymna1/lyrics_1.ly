@@ -1,0 +1,6 @@
+verse = \lyricmode {
+  A -- bide with me: fast falls the e -- ven -- tide;
+the dark -- ness deep -- ens; Lord, with me a -- bide:
+when oth -- er help -- ers fail, and com -- forts flee,
+help of the help -- less, O a -- bide with me.
+}

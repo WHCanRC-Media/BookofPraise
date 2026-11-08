@@ -1,0 +1,6 @@
+verse = \lyricmode {
+  A -- maz -- ing "grace! –" how sweet the "sound –"
+that saved a wretch like me!
+I once was lost but now am found,
+was blind but now I see.
+}

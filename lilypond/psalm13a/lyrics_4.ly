@@ -1,0 +1,6 @@
+verse = \lyricmode {
+  \markup { \smallCaps "Lord," } in your mer -- cy is my trust;
+I shall be glad and free.
+Then shall I sing with all my heart
+how you have dealt with me.
+}
