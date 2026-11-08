@@ -8,7 +8,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use crate::model::{
-    base_dir, AppState, SongLibrary, SongType,
+    base_dir, AppState, SongLibrary, SongNum, SongType,
 };
 use crate::lyric_check;
 use crate::render_ly;
@@ -981,7 +981,7 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
 
     // Number entry → update verse checkboxes
     connect!(number_entry, connect_changed, [state, verse_box, song_type], move |entry| {
-        if let Ok(num) = entry.text().parse::<u32>() {
+        if let Ok(num) = entry.text().parse::<SongNum>() {
             let verses = state.borrow().library.get(song_type(), num).cloned().unwrap_or_default();
             rebuild_verse_checks(&verse_box, &verses);
         } else {
@@ -991,7 +991,7 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
 
     // Radio toggle → update verse checkboxes
     connect!(psalm_radio, connect_active_notify, [state, verse_box, number_entry, song_type], move |_| {
-        if let Ok(num) = number_entry.text().parse::<u32>() {
+        if let Ok(num) = number_entry.text().parse::<SongNum>() {
             let verses = state.borrow().library.get(song_type(), num).cloned().unwrap_or_default();
             rebuild_verse_checks(&verse_box, &verses);
         }
@@ -1114,7 +1114,7 @@ Put <tt>(</tt> after the first note and <tt>)</tt> after the last note:
     // All button — check all and add immediately
     connect!(all_btn, connect_clicked, [state, verse_box, number_entry, song_type, widgets, liturgy_label], move |_| {
         check_all(&verse_box);
-        if let Ok(num) = number_entry.text().parse::<u32>() {
+        if let Ok(num) = number_entry.text().parse::<SongNum>() {
             let verses = checked_verses(&verse_box);
             state.borrow_mut().add_song_with_verses(song_type(), num, verses);
             number_entry.set_text("");
@@ -1126,7 +1126,7 @@ Put <tt>(</tt> after the first note and <tt>)</tt> after the last note:
 
     // Add button
     connect!(add_btn, connect_clicked, [state, verse_box, number_entry, song_type, widgets, liturgy_label], move |_| {
-        if let Ok(num) = number_entry.text().parse::<u32>() {
+        if let Ok(num) = number_entry.text().parse::<SongNum>() {
             let verses = checked_verses(&verse_box);
             state.borrow_mut().add_song_with_verses(song_type(), num, verses);
             number_entry.set_text("");
@@ -1147,7 +1147,7 @@ Put <tt>(</tt> after the first note and <tt>)</tt> after the last note:
 
         connect!(add_and_go_btn, connect_clicked, [state, verse_box, number_entry, song_type, widgets, liturgy_label, add_popover], move |_| {
             add_popover.popdown();
-            if let Ok(num) = number_entry.text().parse::<u32>() {
+            if let Ok(num) = number_entry.text().parse::<SongNum>() {
                 let verses = checked_verses(&verse_box);
                 let new_slide_idx = state.borrow().slides.len();
                 {

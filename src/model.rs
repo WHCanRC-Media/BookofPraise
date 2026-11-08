@@ -27,13 +27,13 @@ pub fn data_dir_mode() -> bool {
 #[derive(Parser)]
 #[command(version, about)]
 pub struct Cli {
-    /// Psalm numbers to load on startup (repeatable)
+    /// Psalm numbers to load on startup (repeatable), e.g. `42` or `4a`
     #[arg(long, value_name = "NUM")]
-    pub psalm: Vec<u32>,
+    pub psalm: Vec<SongNum>,
 
-    /// Hymn numbers to load on startup (repeatable)
+    /// Hymn numbers to load on startup (repeatable), e.g. `7` or `a1`
     #[arg(long, value_name = "NUM")]
-    pub hymn: Vec<u32>,
+    pub hymn: Vec<SongNum>,
 
     /// Check for updates on startup
     #[arg(long, default_value_t = cfg!(feature = "auto-update"))]
@@ -50,6 +50,101 @@ pub struct Cli {
 
 // ── Data model ──────────────────────────────────────────────────────
 
+/// A song's number as the book prints it: digits with an optional letter on
+/// either side. The Book of Praise numbers its songs plainly (Psalm 42), but
+/// the Authorized Augment numbers its alternative psalms with a trailing
+/// letter (Psalm 4A) and its additional hymns with a leading one (Hymn A1), so
+/// a bare integer can no longer stand in for a song number.
+///
+/// Ordering puts a plain number before a lettered one, which files Psalm 4A
+/// directly after Psalm 4 and the whole Hymn A series after the plain hymns.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct SongNum {
+    /// Letter printed before the digits, as in Hymn A1. Stored lowercase.
+    pub prefix: Option<char>,
+    pub num: u32,
+    /// Letter printed after the digits, as in Psalm 4A. Stored lowercase.
+    pub suffix: Option<char>,
+}
+
+impl SongNum {
+    /// The number as it appears in a song folder name: lowercase, no
+    /// separators, e.g. `4a` in `psalm4a` or `a1` in `hymna1`.
+    pub fn dir_component(&self) -> String {
+        let mut s = String::new();
+        if let Some(c) = self.prefix {
+            s.push(c);
+        }
+        s.push_str(&self.num.to_string());
+        if let Some(c) = self.suffix {
+            s.push(c);
+        }
+        s
+    }
+
+    /// The plain number, if this song has no letter on it. Used where a rule
+    /// is written in terms of the original numbering, such as hymn tracking.
+    pub fn as_plain(&self) -> Option<u32> {
+        (self.prefix.is_none() && self.suffix.is_none()).then_some(self.num)
+    }
+}
+
+impl std::fmt::Display for SongNum {
+    /// Renders the number the way the book prints it, with the letter
+    /// capitalised: `4A`, `A1`, `42`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if let Some(c) = self.prefix {
+            write!(f, "{}", c.to_ascii_uppercase())?;
+        }
+        write!(f, "{}", self.num)?;
+        if let Some(c) = self.suffix {
+            write!(f, "{}", c.to_ascii_uppercase())?;
+        }
+        Ok(())
+    }
+}
+
+impl std::str::FromStr for SongNum {
+    type Err = String;
+
+    /// Accepts `42`, `4a`, `4A`, `a1` and `A1`, so both the typed entry and
+    /// `--psalm 4a` take the book's own numbering in either case.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        let bytes = s.as_bytes();
+        let mut i = 0;
+        let mut prefix = None;
+        if let Some(&b) = bytes.first() {
+            if b.is_ascii_alphabetic() {
+                prefix = Some((b as char).to_ascii_lowercase());
+                i = 1;
+            }
+        }
+        let digits_start = i;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i == digits_start {
+            return Err(format!("`{s}` has no song number in it"));
+        }
+        let num = s[digits_start..i]
+            .parse::<u32>()
+            .map_err(|e| format!("`{s}`: {e}"))?;
+        let mut suffix = None;
+        if i < bytes.len() && bytes[i].is_ascii_alphabetic() {
+            suffix = Some((bytes[i] as char).to_ascii_lowercase());
+            i += 1;
+        }
+        if i != bytes.len() {
+            return Err(format!("`{s}` is not a song number"));
+        }
+        if prefix.is_some() && suffix.is_some() {
+            return Err(format!("`{s}` has a letter on both sides"));
+        }
+        Ok(SongNum { prefix, num, suffix })
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub enum SongType {
     Psalm,
@@ -65,8 +160,8 @@ impl SongType {
         }
     }
 
-    /// Return a human-readable label like `"Psalm 42"` or `"Hymn 7"`.
-    pub fn label(self, num: u32) -> String {
+    /// Return a human-readable label like `"Psalm 42"`, `"Psalm 4A"` or `"Hymn A1"`.
+    pub fn label(self, num: SongNum) -> String {
         match self {
             SongType::Psalm => format!("Psalm {num}"),
             SongType::Hymn => format!("Hymn {num}"),
@@ -75,8 +170,8 @@ impl SongType {
 }
 
 pub struct SongLibrary {
-    psalms: BTreeMap<u32, Vec<u32>>,
-    hymns: BTreeMap<u32, Vec<u32>>,
+    psalms: BTreeMap<SongNum, Vec<u32>>,
+    hymns: BTreeMap<SongNum, Vec<u32>>,
 }
 
 impl SongLibrary {
@@ -95,7 +190,7 @@ impl SongLibrary {
             } else {
                 continue;
             };
-            if let Ok(num) = prefix.parse::<u32>() {
+            if let Ok(num) = prefix.parse::<SongNum>() {
                 let verses = scan_verses(&entry.path());
                 if !verses.is_empty() {
                     map.insert(num, verses);
@@ -107,7 +202,7 @@ impl SongLibrary {
     }
 
     /// Look up the available verses for a song by type and number.
-    pub fn get(&self, song_type: SongType, num: u32) -> Option<&Vec<u32>> {
+    pub fn get(&self, song_type: SongType, num: SongNum) -> Option<&Vec<u32>> {
         match song_type {
             SongType::Psalm => self.psalms.get(&num),
             SongType::Hymn => self.hymns.get(&num),
@@ -116,7 +211,7 @@ impl SongLibrary {
 
     /// Iterate every song in the library: psalms first, then hymns, each in
     /// numeric order. Yields `(prefix, num, verses)`.
-    pub fn entries(&self) -> impl Iterator<Item = (&'static str, u32, &Vec<u32>)> {
+    pub fn entries(&self) -> impl Iterator<Item = (&'static str, SongNum, &Vec<u32>)> {
         self.psalms.iter().map(|(n, v)| ("psalm", *n, v))
             .chain(self.hymns.iter().map(|(n, v)| ("hymn", *n, v)))
     }
@@ -154,7 +249,10 @@ const TRACKED_HYMNS: &[u32] = &[38, 50, 66, 79];
 /// Record usage of a tracked hymn to a log file. Each entry is recorded once
 /// per day. The file path is taken from the `HYMN_USAGE_TXT` environment
 /// variable, defaulting to `~/Desktop/HymnUsage.txt`.
-fn record_hymn_usage(song_type: SongType, num: u32) {
+fn record_hymn_usage(song_type: SongType, num: SongNum) {
+    // The tracked list is the book's original numbering, so only a plain
+    // number can be on it — an Augment hymn such as A1 never matches.
+    let Some(num) = num.as_plain() else { return };
     if song_type != SongType::Hymn || !TRACKED_HYMNS.contains(&num) {
         return;
     }
@@ -260,8 +358,8 @@ pub struct AppState {
 
 impl AppState {
     /// Initialize application state from CLI arguments. Loads the song library,
-    /// adds any songs specified on the command line (defaulting to Psalm 1), and
-    /// builds the initial slide list.
+    /// adds any songs specified on the command line, and builds the initial
+    /// slide list.
     pub fn new(cli: &Cli) -> Self {
         let songs_dir = base_dir();
         let library = SongLibrary::scan(&songs_dir);
@@ -316,7 +414,7 @@ impl AppState {
         // is implicit by checking against `liturgy_set`. Within each tier,
         // items appear in (library × mag) iteration order.
         for (prefix, num, verses) in self.library.entries() {
-            let song_dir = self.songs_dir.join(format!("{prefix}{num}"));
+            let song_dir = self.songs_dir.join(format!("{prefix}{}", num.dir_component()));
             for &v in verses {
                 let n_parts = crate::render_ly::num_parts_for_verse(&song_dir, v);
                 for part in 0..n_parts {
@@ -349,12 +447,12 @@ impl AppState {
     }
 
     /// Add all verses of a song to the liturgy. Returns `true` if the song was found.
-    pub fn add_song(&mut self, song_type: SongType, num: u32) -> bool {
+    pub fn add_song(&mut self, song_type: SongType, num: SongNum) -> bool {
         if let Some(verses) = self.library.get(song_type, num).cloned() {
             record_hymn_usage(song_type, num);
             self.liturgy.push(LiturgyEntry {
                 song_name: song_type.label(num),
-                song_dir: format!("{}{num}", song_type.prefix()),
+                song_dir: format!("{}{}", song_type.prefix(), num.dir_component()),
                 verses,
             });
             true
@@ -364,14 +462,14 @@ impl AppState {
     }
 
     /// Add specific verses of a song to the liturgy and rebuild the slide list.
-    pub fn add_song_with_verses(&mut self, song_type: SongType, num: u32, verses: Vec<u32>) {
+    pub fn add_song_with_verses(&mut self, song_type: SongType, num: SongNum, verses: Vec<u32>) {
         if verses.is_empty() {
             return;
         }
         record_hymn_usage(song_type, num);
         self.liturgy.push(LiturgyEntry {
             song_name: song_type.label(num),
-            song_dir: format!("{}{num}", song_type.prefix()),
+            song_dir: format!("{}{}", song_type.prefix(), num.dir_component()),
             verses,
         });
         self.rebuild_slides();
@@ -484,4 +582,53 @@ pub fn base_dir() -> PathBuf {
         }
     }
     std::env::current_dir().unwrap_or_default().join("lilypond")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SongNum;
+
+    #[test]
+    fn parses_the_book_s_own_numbering() {
+        // A plain number, an alternative psalm and an additional hymn. Each
+        // must print the way the book does and resolve to its own folder.
+        for (input, printed, dir) in [
+            ("42", "42", "42"),
+            ("4a", "4A", "4a"),
+            ("4A", "4A", "4a"),
+            ("a1", "A1", "a1"),
+            ("A1", "A1", "a1"),
+        ] {
+            let n: SongNum = input.parse().unwrap();
+            assert_eq!(n.to_string(), printed, "display of {input}");
+            assert_eq!(n.dir_component(), dir, "folder form of {input}");
+            // Display round-trips back through the parser.
+            assert_eq!(printed.parse::<SongNum>().unwrap(), n);
+        }
+    }
+
+    #[test]
+    fn rejects_numbers_the_book_never_prints() {
+        for input in ["4a1", "a1b", "", "a", "psalm4", "4 a"] {
+            assert!(input.parse::<SongNum>().is_err(), "{input} must not parse");
+        }
+    }
+
+    #[test]
+    fn only_plain_numbers_are_plain() {
+        assert_eq!("38".parse::<SongNum>().unwrap().as_plain(), Some(38));
+        assert_eq!("a1".parse::<SongNum>().unwrap().as_plain(), None);
+        assert_eq!("4a".parse::<SongNum>().unwrap().as_plain(), None);
+    }
+
+    #[test]
+    fn a_lettered_number_sorts_after_its_plain_one() {
+        let mut nums: Vec<SongNum> = ["a1", "5", "4a", "4"]
+            .iter()
+            .map(|s| s.parse().unwrap())
+            .collect();
+        nums.sort();
+        let printed: Vec<String> = nums.iter().map(|n| n.to_string()).collect();
+        assert_eq!(printed, ["4", "4A", "5", "A1"]);
+    }
 }
