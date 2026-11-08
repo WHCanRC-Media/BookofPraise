@@ -255,6 +255,18 @@ def extract_mxl(mxl_path, output_dir):
     return xml_path
 
 
+# Alteration implied by a printed accidental, used when MusicXML gives the
+# accidental but no explicit <alter>.
+ACCIDENTAL_ALTER = {
+    "natural": 0,
+    "flat": -1,
+    "sharp": 1,
+    "flat-flat": -2,
+    "sharp-sharp": 2,
+    "double-sharp": 2,
+}
+
+
 def parse_musicxml(xml_path):
     """Parse MusicXML and return list of note dicts with pitch, duration, type, is_rest."""
     tree = ET.parse(xml_path)
@@ -290,6 +302,23 @@ def parse_musicxml(xml_path):
             alter_elem = pitch_elem.find("alter")
             alter = int(float(alter_elem.text)) if alter_elem is not None else 0
 
+            # An explicit accidental printed on the note overrides the key
+            # signature, so record it and the alteration it implies. Only an
+            # accidental we actually understand counts: treating an unmapped
+            # one as explicit would skip the key signature AND leave alter at
+            # 0, turning a printed flat in a flat key into a natural.
+            acc_elem = note_elem.find("accidental")
+            explicit_acc = False
+            if acc_elem is not None:
+                name = (acc_elem.text or "").strip()
+                if name in ACCIDENTAL_ALTER:
+                    explicit_acc = True
+                    if alter_elem is None:
+                        alter = ACCIDENTAL_ALTER[name]
+                else:
+                    print(f"    WARNING: unknown accidental {name!r}; falling"
+                          " back to the key signature for this note")
+
             type_elem = note_elem.find("type")
             note_type = type_elem.text if type_elem is not None else "quarter"
 
@@ -311,6 +340,7 @@ def parse_musicxml(xml_path):
                 "step": step,
                 "octave": octave,
                 "alter": alter,
+                "explicit_acc": explicit_acc,
                 "type": note_type,
                 "dot": dot,
                 "slur_start": slur_start,
@@ -341,6 +371,8 @@ def apply_key_signature(notes, fifths):
         if note["is_rest"]:
             continue
         step = note["step"]
+        if note.get("explicit_acc"):
+            continue
         if note["alter"] == 0:
             if step in sharped:
                 note["alter"] = 1
@@ -361,10 +393,14 @@ def note_to_lilypond(note):
 
     step = note["step"].lower()
     alter = note["alter"]
-    if alter == 1:
+    if alter == 2:
+        step += "isis"
+    elif alter == 1:
         step += "is"
     elif alter == -1:
         step += "es"
+    elif alter == -2:
+        step += "eses"
 
     duration_map = {
         "breve": "\\breve",
@@ -389,10 +425,14 @@ def note_to_lilypond_fixed(note):
 
     step = note["step"].lower()
     alter = note["alter"]
-    if alter == 1:
+    if alter == 2:
+        step += "isis"
+    elif alter == 1:
         step += "is"
     elif alter == -1:
         step += "es"
+    elif alter == -2:
+        step += "eses"
 
     # LilyPond fixed mode: c = C3, c' = C4, c'' = C5
     # Octave marks: octave 3 = no mark, 4 = ', 5 = '', etc.

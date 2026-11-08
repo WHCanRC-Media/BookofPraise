@@ -370,6 +370,12 @@ def _count_syllables(lyrics_content):
     content = re.sub(r"verse\s*=\s*", "", content)
     # Remove trailing }
     content = re.sub(r"\}\s*$", "", content)
+    # A \markup { ... } block is one lyric event, however many tokens it holds,
+    # so collapse it before tokenizing -- otherwise its braces and quoted text
+    # each score as a syllable and a correct verse looks like a mismatch. The
+    # inner alternative keeps the possessive form the repo uses for LORD's,
+    # \markup { \concat { \smallCaps "Lord" "'s" } }, from escaping the match.
+    content = re.sub(r"\\markup\s*\{(?:[^{}]|\{[^{}]*\})*\}", "MARKUP", content)
     # Collapse quoted strings into single tokens (but not escaped quotes \")
     content = re.sub(r'(?<!\\)"[^"]*(?<!\\)"', 'QUOTED', content)
     tokens = content.split()
@@ -512,6 +518,21 @@ def _build_score_ly(modified_notes, lyrics_content, lyrics_mag=1.0):
 """
 
 
+def _curly_quotes(content):
+    """Turn escaped straight quotes into directional curly quotes.
+
+    Alternates opening (U+201C) and closing (U+201D), matching
+    `sanitize_lyrics` in src/render_ly.rs so a proof render shows the same
+    quotation marks as the application does.
+    """
+    parts = content.split('\\"')
+    out = [parts[0]]
+    for i, part in enumerate(parts[1:]):
+        out.append('\u201c' if i % 2 == 0 else '\u201d')
+        out.append(part)
+    return "".join(out)
+
+
 def render_svg_from_content(notes_content, lyrics_content, output_svg, composer=None, force_combine=False, uniform_staves=True, lyrics_mag=1.0):
     """Render notes and lyrics content to SVG.
 
@@ -529,7 +550,7 @@ def render_svg_from_content(notes_content, lyrics_content, output_svg, composer=
     within tolerance, no padding needed, etc.).
     """
     modified = modify_notes(notes_content, force_combine=force_combine)
-    lyrics_content = lyrics_content.replace('\\"', '\u201c')
+    lyrics_content = _curly_quotes(lyrics_content)
 
     out_dir = os.path.dirname(os.path.abspath(output_svg))
     os.makedirs(out_dir, exist_ok=True)
@@ -720,7 +741,7 @@ def _render_one(args):
     if n_parts > 1:
         with open(lyrics_path) as f:
             raw_lyrics = f.read()
-        raw_lyrics = raw_lyrics.replace('\\"', '\u201c')
+        raw_lyrics = _curly_quotes(raw_lyrics)
         total_note_lines = _count_note_lines(raw_notes)
         note_parts = _split_notes(raw_notes, n_parts)
         lyric_parts = _split_lyrics(raw_lyrics, n_parts, total_note_lines)
