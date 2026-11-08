@@ -53,12 +53,21 @@ You can also start it from the command line with options to pre-load specific so
 
 | `--psalm 42`
 | Opens with Psalm 42 loaded. Can be used more than once for multiple psalms.
+Augment numbers work here too, as in `--psalm 4A`.
 
 | `--hymn 1`
 | Opens with Hymn 1 loaded. Can be used more than once for multiple hymns.
+Augment numbers work here too, as in `--hymn A1`.
 
-| `--no-update`
-| Skip the automatic update check on startup. (Use `--update` to force a check.)
+| `--update`
+| Check for new songs on startup. (Whether this happens by default depends on
+how your copy was built; this option forces the check.)
+
+| `--force-one-slide`
+| Put every verse on a single slide, ignoring each song's own split style.
+
+| `--editor`
+| Open the editor panel as soon as the application starts.
 |===
 
 .Example: start with Psalm 42 and Hymn 1
@@ -66,7 +75,9 @@ You can also start it from the command line with options to pre-load specific so
 bop --psalm 42 --hymn 1
 ----
 
-If you don't specify any songs, the application opens with Psalm 1.
+If you don't specify any songs, the application starts with an empty
+liturgy and no slide loaded. Add a song from the controls at the bottom
+right to begin.
 
 == Main Window Overview
 
@@ -112,6 +123,9 @@ The liturgy is the list of songs and verses for a service. It is shown in the su
 === Adding a Song
 
 . Choose *Psalm* or *Hymn* and type the song number (bottom right).
++
+Numbers from the Augment carry a letter: type `4A` for an alternative psalm
+setting, or `A1` for an additional hymn.
 . The available verses appear as tick boxes.
 . Tick the verses you want.
 . Click *Add*.
@@ -169,7 +183,10 @@ Saves your changes and regenerates the slide. You can also press *Ctrl+S*.
 Discards your unsaved edits to the notes and lyrics for the current song and reloads the saved files.
 
 *mel͜isma*::
-Inserts a combining double-breve-below character (U+035C) at the cursor in the lyrics editor. Use it to mark a slur — two notes sung on a single syllable.
+Inserts a combining double-breve-below character (U+035C) at the cursor in the lyrics editor.
+It joins the syllables on either side into one, so that they are sung together on a single
+note — as in `Je -- ru -- s͜a͜lem`, where `salem` takes one note. It is not a slur: for
+two notes sung on one syllable, slur the notes in the music instead, as in `g8( a8)`.
 
 *Slide preview* (left)::
 Shows the result after rendering. A spinner appears while the slide is being generated. If something goes wrong, an error message appears here.
@@ -208,14 +225,14 @@ On the first launch of a new year, if the log contains entries from the previous
 
 == Automatic Updates
 
-The application checks for song-data updates when it starts. Updates contain corrections to the songs themselves (the `lilypond/` and `lyrics/` folders), not a new application binary -- to upgrade the application, download a fresh release.
+The application can check for song-data updates when it starts, and whether it does so by default depends on how your copy was built. Updates contain corrections to the songs themselves (the `lilypond/` and `lyrics/` folders), not a new application binary -- to upgrade the application, download a fresh release.
 
 If a new version is available:
 
 . A dialog asks whether to download and install the update.
 . If you choose *Yes*, the new song files are downloaded into your platform data directory (see the `lilypond/` paths under _No songs appear_ in <<_troubleshooting>>) and the song list refreshes immediately.
 
-Pass `--no-update` on the command line to skip the check.
+Pass `--update` on the command line to force the check.
 
 == Troubleshooting
 
