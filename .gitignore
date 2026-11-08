@@ -9,3 +9,6 @@ lilypond/*/*.png
 _combined*.ly
 
 installer/output/
+
+# Claude Code local state (per-machine settings, agent memory)
+.claude/
