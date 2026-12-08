@@ -2,6 +2,7 @@
 
 mod lyric_check;
 mod model;
+mod pptx;
 mod preferences;
 mod render_ly;
 mod rendering;

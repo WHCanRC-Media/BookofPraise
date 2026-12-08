@@ -526,6 +526,131 @@ fn is_ccli_license(text: &str) -> bool {
     !text.is_empty() && text.chars().all(|c| c.is_ascii_digit())
 }
 
+fn show_message(parent: &gtk::ApplicationWindow, kind: gtk::MessageType, text: &str) {
+    let dialog = gtk::MessageDialog::new(Some(parent), gtk::DialogFlags::MODAL, kind, gtk::ButtonsType::Ok, text);
+    dialog.connect_response(|dlg, _| dlg.close());
+    dialog.show();
+}
+
+fn choose_pptx_path(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>) {
+    if state.borrow().slides.is_empty() {
+        show_message(parent, gtk::MessageType::Info, "Add songs to the liturgy before exporting.");
+        return;
+    }
+    let chooser = gtk::FileChooserNative::new(
+        Some("Export to PowerPoint"),
+        Some(parent),
+        gtk::FileChooserAction::Save,
+        Some("Export"),
+        Some("Cancel"),
+    );
+    chooser.set_current_name("liturgy.pptx");
+    let filter = gtk::FileFilter::new();
+    filter.set_name(Some("PowerPoint presentations"));
+    filter.add_pattern("*.pptx");
+    chooser.add_filter(&filter);
+
+    let parent = parent.clone();
+    let state = state.clone();
+    let keep_alive = chooser.clone();
+    chooser.connect_response(move |dlg, resp| {
+        let path = dlg.file().and_then(|f| f.path());
+        keep_alive.destroy();
+        if resp != gtk::ResponseType::Accept {
+            return;
+        }
+        if let Some(mut path) = path {
+            if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pptx")) {
+                path.as_mut_os_string().push(".pptx");
+            }
+            export_pptx(&parent, &state, path);
+        }
+    });
+    chooser.show();
+}
+
+fn export_pptx(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>, path: std::path::PathBuf) {
+    let mag_milli = render_ly::lyrics_magnification_milli();
+    let (slides, render_width) = {
+        let s = state.borrow();
+        (s.slides.clone(), s.render_width)
+    };
+    let missing: Vec<_> = slides.iter().filter(|sl| needs_render(sl)).collect();
+    if !missing.is_empty() && !render_ly::lilypond_available() {
+        show_message(parent, gtk::MessageType::Error, "LilyPond is needed to render the songs before exporting.");
+        return;
+    }
+    for sl in missing {
+        start_render(state, sl.song_dir.clone(), sl.current_verse, sl.part, mag_milli);
+    }
+
+    let progress = gtk::MessageDialog::new(
+        Some(parent),
+        gtk::DialogFlags::MODAL,
+        gtk::MessageType::Info,
+        gtk::ButtonsType::None,
+        "Exporting to PowerPoint...",
+    );
+    progress.show();
+
+    let parent = parent.clone();
+    let state = state.clone();
+    let mut result_rx: Option<std::sync::mpsc::Receiver<Result<usize, String>>> = None;
+    glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
+        let finish = |outcome: Result<usize, String>| {
+            progress.close();
+            match outcome {
+                Ok(n) => show_message(&parent, gtk::MessageType::Info, &format!("Exported {n} slides to {}", path.display())),
+                Err(e) => show_message(&parent, gtk::MessageType::Error, &format!("Export failed: {e}")),
+            }
+            glib::ControlFlow::Break
+        };
+
+        if let Some(rx) = &result_rx {
+            return match rx.try_recv() {
+                Ok(outcome) => finish(outcome),
+                Err(std::sync::mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
+                Err(_) => finish(Err("the export stopped unexpectedly".into())),
+            };
+        }
+
+        {
+            let s = state.borrow();
+            for sl in &slides {
+                if let Some(err) = s.render_errors.get(&(sl.song_dir.clone(), sl.current_verse, sl.part, mag_milli)) {
+                    return finish(Err(format!("{} verse {} did not render: {err}", sl.title, sl.current_verse)));
+                }
+            }
+        }
+        if slides.iter().any(needs_render) {
+            return glib::ControlFlow::Continue;
+        }
+
+        let (tx, rx) = std::sync::mpsc::channel();
+        let slides = slides.clone();
+        let path = path.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(write_pptx(&slides, render_width, &path));
+        });
+        result_rx = Some(rx);
+        glib::ControlFlow::Continue
+    });
+}
+
+fn write_pptx(slides: &[crate::model::Slide], render_width: u32, path: &std::path::Path) -> Result<usize, String> {
+    let notice = crate::rendering::license_notice();
+    let pptx_slides = slides
+        .iter()
+        .map(|sl| {
+            crate::rendering::pptx_slide(sl, render_width, notice.as_deref())
+                .ok_or_else(|| format!("could not load {} verse {}", sl.title, sl.current_verse))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let title = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    crate::pptx::write(path, &title, &pptx_slides).map_err(|e| e.to_string())?;
+    Ok(pptx_slides.len())
+}
+
 fn redraw_with_licenses(state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets, licenses: crate::rendering::Licenses) {
     crate::rendering::set_licenses(licenses);
     state.borrow_mut().texture_cache.clear();
@@ -877,6 +1002,7 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
     let clear_btn = gtk::Button::with_label("Clear liturgy");
     let edit_btn = gtk::ToggleButton::with_label("Edit");
     let settings_btn = gtk::Button::with_label("Settings");
+    let export_btn = gtk::Button::with_label("Export to PPTX");
 
     let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     spacer.set_hexpand(true);
@@ -889,6 +1015,7 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
         spacer.upcast_ref(),
 		remove_btn.upcast_ref(),
         clear_btn.upcast_ref(),
+        export_btn.upcast_ref(),
         edit_btn.upcast_ref(),
         settings_btn.upcast_ref(),
     ] {
@@ -1148,6 +1275,10 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
         { let mut s = state.borrow_mut(); s.liturgy.clear(); s.rebuild_slides(); }
         refresh_display(&state, &widgets);
         refresh_liturgy(&state.borrow(), &liturgy_label);
+    });
+
+    connect!(export_btn, connect_clicked, [state, window], move |_| {
+        choose_pptx_path(&window, &state);
     });
 
     // Edit toggle

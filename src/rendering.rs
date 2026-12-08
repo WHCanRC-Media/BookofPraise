@@ -9,6 +9,7 @@ use gtk::prelude::*;
 
 use crate::lyric_check;
 use crate::model::Slide;
+use crate::pptx;
 use crate::render_ly;
 
 pub const DEFAULT_RENDER_WIDTH: u32 = 2400;
@@ -30,7 +31,7 @@ pub fn set_licenses(licenses: Licenses) {
     *LICENSES.lock().unwrap() = licenses;
 }
 
-fn license_notice() -> Option<String> {
+pub fn license_notice() -> Option<String> {
     let l = licenses();
     let parts: Vec<String> = [
         l.ccli.map(|n| format!("CCLI License #{n}")),
@@ -46,8 +47,12 @@ fn xml_escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
-fn notice_font_size(render_width: u32) -> f32 {
+pub fn notice_font_size(render_width: u32) -> f32 {
     render_width as f32 / 90.0
+}
+
+pub fn title_font_size(render_width: u32) -> f32 {
+    render_width as f32 / 40.0
 }
 
 fn notice_pad(render_width: u32) -> u32 {
@@ -63,9 +68,8 @@ static FONTDB: LazyLock<resvg::usvg::fontdb::Database> = LazyLock::new(|| {
     db
 });
 
-/// Parse and rasterize an SVG file into a pixmap, scaling to `render_width` pixels
-/// while preserving aspect ratio. Replaces `currentColor` with black for compatibility.
-pub fn load_svg_pixmap(path: &Path, render_width: u32) -> Option<Pixmap> {
+/// Parse an SVG file, decompressing svgz and replacing `currentColor` with black for compatibility.
+fn load_svg_tree(path: &Path) -> Option<resvg::usvg::Tree> {
     let raw = std::fs::read(path).ok()?;
     let plain = if raw.starts_with(&[0x1f, 0x8b]) {
         resvg::usvg::decompress_svgz(&raw).ok()?
@@ -77,7 +81,11 @@ pub fn load_svg_pixmap(path: &Path, render_width: u32) -> Option<Pixmap> {
         .into_bytes();
     let mut opt = resvg::usvg::Options::default();
     *opt.fontdb_mut() = FONTDB.clone();
-    let tree = resvg::usvg::Tree::from_data(&data, &opt).ok()?;
+    resvg::usvg::Tree::from_data(&data, &opt).ok()
+}
+
+/// Rasterize an SVG tree, scaling to `render_width` pixels while preserving aspect ratio.
+fn rasterize(tree: &resvg::usvg::Tree, render_width: u32) -> Option<Pixmap> {
     let size = tree.size();
     if size.width() == 0.0 || size.height() == 0.0 {
         return None;
@@ -88,47 +96,79 @@ pub fn load_svg_pixmap(path: &Path, render_width: u32) -> Option<Pixmap> {
     let mut pm = Pixmap::new(w, h)?;
     pm.fill(resvg::tiny_skia::Color::WHITE);
     resvg::render(
-        &tree,
+        tree,
         resvg::tiny_skia::Transform::from_scale(scale, scale),
         &mut pm.as_mut(),
     );
     Some(pm)
 }
 
+pub fn load_svg_pixmap(path: &Path, render_width: u32) -> Option<Pixmap> {
+    rasterize(&load_svg_tree(path)?, render_width)
+}
+
+/// Inclusive pixel bounds of the non-white content, plus a small margin.
+struct ContentBounds {
+    left: usize,
+    top: usize,
+    right: usize,
+    bottom: usize,
+}
+
+impl ContentBounds {
+    fn of(src: &Pixmap) -> Self {
+        let (w, h) = (src.width() as usize, src.height() as usize);
+        let px = src.pixels();
+        let white =
+            |p: resvg::tiny_skia::PremultipliedColorU8| p.red() > 250 && p.green() > 250 && p.blue() > 250;
+
+        let top = (0..h).find(|&y| (0..w).any(|x| !white(px[y * w + x]))).unwrap_or(0);
+        let bot = (0..h).rfind(|&y| (0..w).any(|x| !white(px[y * w + x]))).unwrap_or(h - 1);
+        let left = (0..w).find(|&x| (top..=bot).any(|y| !white(px[y * w + x]))).unwrap_or(0);
+        let right = (0..w).rfind(|&x| (top..=bot).any(|y| !white(px[y * w + x]))).unwrap_or(w - 1);
+
+        let margin = 4;
+        Self {
+            left: left.saturating_sub(margin),
+            top: top.saturating_sub(margin),
+            right: (right + margin).min(w - 1),
+            bottom: (bot + margin).min(h - 1),
+        }
+    }
+
+    fn width(&self) -> usize {
+        self.right - self.left + 1
+    }
+
+    fn height(&self) -> usize {
+        self.bottom - self.top + 1
+    }
+}
+
+/// Where content of `cw`×`ch` pixels lands in the 16:9 frame: `(x, y, width, height, scale)`.
+fn fit_in_frame(cw: usize, ch: usize, render_width: u32, reserve_notice: bool) -> (usize, usize, usize, usize, f32) {
+    let output_h = render_width * 9 / 16;
+    let title_pad = render_width / 30;
+    let frame_margin = 2_usize;
+    let avail_w = render_width as usize - frame_margin * 2;
+    let notice_pad = if reserve_notice { notice_pad(render_width) } else { 0 };
+    let avail_h = (output_h - title_pad - notice_pad) as usize - frame_margin * 2;
+    let scale = (avail_w as f32 / cw as f32).min(avail_h as f32 / ch as f32);
+    let (sw, sh) = ((cw as f32 * scale) as usize, (ch as f32 * scale) as usize);
+    let x_off = frame_margin + (avail_w - sw) / 2;
+    let y_off = title_pad as usize + frame_margin + (avail_h - sh) / 2;
+    (x_off, y_off, sw, sh, scale)
+}
+
 /// Crop white edges, center in 16:9 frame with title padding.
 pub fn crop_and_frame(src: &Pixmap, render_width: u32, reserve_notice: bool) -> Option<Pixmap> {
     let output_w = render_width;
     let output_h = render_width * 9 / 16;
-    let title_pad = render_width / 30;
-
-    let (w, h) = (src.width() as usize, src.height() as usize);
+    let w = src.width() as usize;
     let px = src.pixels();
-    let white =
-        |p: resvg::tiny_skia::PremultipliedColorU8| p.red() > 250 && p.green() > 250 && p.blue() > 250;
-
-    // Find content bounds
-    let top = (0..h).find(|&y| (0..w).any(|x| !white(px[y * w + x]))).unwrap_or(0);
-    let bot = (0..h).rfind(|&y| (0..w).any(|x| !white(px[y * w + x]))).unwrap_or(h - 1);
-    let left = (0..w).find(|&x| (top..=bot).any(|y| !white(px[y * w + x]))).unwrap_or(0);
-    let right = (0..w).rfind(|&x| (top..=bot).any(|y| !white(px[y * w + x]))).unwrap_or(w - 1);
-
-    let margin = 4;
-    let top = top.saturating_sub(margin);
-    let left = left.saturating_sub(margin);
-    let bot = (bot + margin).min(h - 1);
-    let right = (right + margin).min(w - 1);
-    let (cw, ch) = (right - left + 1, bot - top + 1);
-
-    // Scale content to fit frame with a small margin on the sides
-    let frame_margin = 2_usize;
-    let avail_w = output_w as usize - frame_margin * 2;
-    let notice_pad = if reserve_notice { notice_pad(render_width) } else { 0 };
-    let avail_h = (output_h - title_pad - notice_pad) as usize - frame_margin * 2;
-    let scale = (avail_w as f32 / cw as f32)
-        .min(avail_h as f32 / ch as f32);
-    let (sw, sh) = ((cw as f32 * scale) as usize, (ch as f32 * scale) as usize);
-    let x_off = frame_margin + (avail_w - sw) / 2;
-    let y_off = title_pad as usize + frame_margin + (avail_h - sh) / 2;
+    let bounds = ContentBounds::of(src);
+    let (cw, ch) = (bounds.width(), bounds.height());
+    let (x_off, y_off, sw, sh, scale) = fit_in_frame(cw, ch, render_width, reserve_notice);
 
     let mut out = Pixmap::new(output_w, output_h)?;
     out.fill(resvg::tiny_skia::Color::WHITE);
@@ -137,7 +177,7 @@ pub fn crop_and_frame(src: &Pixmap, render_width: u32, reserve_notice: bool) -> 
             let sx = ((dx as f32 / scale) as usize).min(cw - 1);
             let sy = ((dy as f32 / scale) as usize).min(ch - 1);
             out.pixels_mut()[(y_off + dy) * output_w as usize + x_off + dx] =
-                px[(top + sy) * w + left + sx];
+                px[(bounds.top + sy) * w + bounds.left + sx];
         }
     }
     Some(out)
@@ -146,7 +186,7 @@ pub fn crop_and_frame(src: &Pixmap, render_width: u32, reserve_notice: bool) -> 
 /// Render a song title and verse indicator into the top region of the pixmap
 /// using an inline SVG overlay. The current verse is shown in black, others in grey.
 fn render_title(pixmap: &mut Pixmap, slide: &Slide, render_width: u32) {
-    let font_size = render_width as f32 / 40.0;
+    let font_size = title_font_size(render_width);
 
     let verses: String = slide
         .all_verses
@@ -235,6 +275,78 @@ pub fn load_slide_texture(slide: &Slide, render_width: u32) -> Option<gdk::Textu
         gdk::MemoryTexture::new(w as i32, h as i32, gdk::MemoryFormat::R8g8b8a8, &bytes, (w * 4) as usize)
             .upcast(),
     )
+}
+
+fn outlined_svg(tree: &resvg::usvg::Tree) -> String {
+    let opt = resvg::usvg::WriteOptions {
+        indent: resvg::usvg::Indent::None,
+        attributes_indent: resvg::usvg::Indent::None,
+        ..Default::default()
+    };
+    let size = tree.size();
+    // Office scales an SVG by its viewBox, which usvg does not write.
+    tree.to_string(&opt).replacen(
+        "<svg ",
+        &format!(r#"<svg viewBox="0 0 {} {}" "#, size.width(), size.height()),
+        1,
+    )
+}
+
+/// Lay out a slide for PowerPoint exactly as `load_slide_texture` frames it on screen,
+/// keeping the music as vector SVG with the lyrics outlined so no font is needed.
+pub fn pptx_slide(slide: &Slide, render_width: u32, notice: Option<&str>) -> Option<pptx::Slide> {
+    let svg_path = render_ly::svg_path_for_verse(&slide.song_dir, slide.current_verse, slide.part)?;
+    let tree = load_svg_tree(&svg_path)?;
+    let raw = rasterize(&tree, render_width)?;
+    let bounds = ContentBounds::of(&raw);
+    let (x_off, y_off, sw, sh, _) =
+        fit_in_frame(bounds.width(), bounds.height(), render_width, notice.is_some());
+
+    let emu = |px: f32| (px * pptx::SLIDE_W as f32 / render_width as f32).round() as i64;
+    let pt = |px: f32| px * 960.0 / render_width as f32;
+    let (raw_w, raw_h) = (raw.width() as f32, raw.height() as f32);
+
+    let title_size = title_font_size(render_width);
+    let mut title_runs = vec![(format!("{}: ", slide.title), "000000")];
+    title_runs.extend(slide.all_verses.iter().map(|&v| {
+        (format!("{v} "), if v == slide.current_verse { "000000" } else { "808080" })
+    }));
+    let mut texts = vec![pptx::TextBox {
+        rect: pptx::Rect { x: 0, y: emu(title_size * 0.3), w: pptx::SLIDE_W, h: emu(title_size * 1.5) },
+        size_pt: pt(title_size),
+        align: pptx::Align::Center,
+        runs: title_runs,
+    }];
+    if let Some(notice) = notice {
+        let size = notice_font_size(render_width);
+        let bottom = emu(render_width as f32 * 9.0 / 16.0 - size * 0.25);
+        texts.push(pptx::TextBox {
+            rect: pptx::Rect { x: 0, y: bottom - emu(size * 1.3), w: pptx::SLIDE_W - emu(size * 0.6), h: emu(size * 1.3) },
+            size_pt: pt(size),
+            align: pptx::Align::Right,
+            runs: vec![(notice.to_string(), "444444")],
+        });
+    }
+
+    let part = if render_ly::num_parts_for_verse(&slide.song_dir, slide.current_verse) > 1 {
+        format!(" part {}", slide.part + 1)
+    } else {
+        String::new()
+    };
+    let fallback = rasterize(&tree, render_width / 2)?;
+    Some(pptx::Slide {
+        name: format!("{} verse {}{part}", slide.title, slide.current_verse),
+        svg: outlined_svg(&tree),
+        png: fallback.encode_png().ok()?,
+        crop: pptx::Crop {
+            left: bounds.left as f32 / raw_w,
+            top: bounds.top as f32 / raw_h,
+            right: (raw_w - bounds.right as f32 - 1.0) / raw_w,
+            bottom: (raw_h - bounds.bottom as f32 - 1.0) / raw_h,
+        },
+        picture: pptx::Rect { x: emu(x_off as f32), y: emu(y_off as f32), w: emu(sw as f32), h: emu(sh as f32) },
+        texts,
+    })
 }
 
 /// Return the path to the Current.png file in the cache directory.
