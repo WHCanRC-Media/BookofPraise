@@ -5,6 +5,7 @@ use std::path::PathBuf;
 #[serde(default)]
 pub struct Preferences {
     pub ccli_license: Option<String>,
+    pub streaming_license: Option<String>,
     pub lyrics_magnification: f64,
 }
 
@@ -12,6 +13,7 @@ impl Default for Preferences {
     fn default() -> Self {
         Self {
             ccli_license: None,
+            streaming_license: None,
             lyrics_magnification: 1.0,
         }
     }
