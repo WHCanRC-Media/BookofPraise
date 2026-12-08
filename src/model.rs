@@ -474,7 +474,28 @@ impl AppState {
         });
         self.rebuild_slides();
     }
+	/// Remove the liturgy entry corresponding to the currently displayed slide
+    /// and rebuild the slide list.
+    pub fn remove_current_song(&mut self) {
+        let Some(current) = self.slides.get(self.current_slide) else {
+            return;
+        };
+        let target_dir = current
+            .song_dir
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
+        let target_verses = &current.all_verses;
 
+        if let Some(pos) = self
+            .liturgy
+            .iter()
+            .position(|e| e.song_dir == target_dir && &e.verses == target_verses)
+        {
+            self.liturgy.remove(pos);
+            self.rebuild_slides();
+        }
+    }
     /// Rebuild the flat slide list from the current liturgy entries, resolving
     /// each verse to its image files on disk. Clears all caches and attempts
     /// to preserve the current slide position.
