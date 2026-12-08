@@ -4,14 +4,14 @@ use std::path::PathBuf;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
-    pub copyright_accepted: bool,
+    pub ccli_license: Option<String>,
     pub lyrics_magnification: f64,
 }
 
 impl Default for Preferences {
     fn default() -> Self {
         Self {
-            copyright_accepted: false,
+            ccli_license: None,
             lyrics_magnification: 1.0,
         }
     }

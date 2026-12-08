@@ -522,6 +522,85 @@ fn check_all(verse_box: &gtk::FlowBox) {
 
 /// Construct the main application window and wire up all widgets and signal handlers.
 /// This is the top-level UI entry point called once on application activation.
+fn is_ccli_license(text: &str) -> bool {
+    !text.is_empty() && text.chars().all(|c| c.is_ascii_digit())
+}
+
+fn show_settings(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets) {
+    let prefs = crate::preferences::load();
+
+    let dialog = gtk::Dialog::with_buttons(
+        Some("Settings"),
+        Some(parent),
+        gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT,
+        &[("Close", gtk::ResponseType::Close)],
+    );
+
+    let grid = gtk::Grid::new();
+    grid.set_row_spacing(12);
+    grid.set_column_spacing(12);
+    grid.set_margin_top(18);
+    grid.set_margin_bottom(18);
+    grid.set_margin_start(18);
+    grid.set_margin_end(18);
+
+    let mag_label = gtk::Label::new(Some("Lyrics size"));
+    mag_label.set_halign(gtk::Align::Start);
+    let mag_spin = gtk::SpinButton::with_range(0.5, 3.0, 0.1);
+    mag_spin.set_digits(1);
+    mag_spin.set_value(render_ly::lyrics_magnification());
+    mag_spin.set_tooltip_text(Some("Lyrics font-size magnification"));
+    grid.attach(&mag_label, 0, 0, 1, 1);
+    grid.attach(&mag_spin, 1, 0, 1, 1);
+
+    let license_label = gtk::Label::new(Some("CCLI License number"));
+    license_label.set_halign(gtk::Align::Start);
+    let license_entry = gtk::Entry::new();
+    license_entry.set_input_purpose(gtk::InputPurpose::Digits);
+    license_entry.set_hexpand(true);
+    license_entry.set_text(prefs.ccli_license.as_deref().unwrap_or(""));
+    license_entry.set_tooltip_text(Some("Leave empty to be asked at the next startup"));
+    grid.attach(&license_label, 0, 1, 1, 1);
+    grid.attach(&license_entry, 1, 1, 1, 1);
+
+    dialog.content_area().append(&grid);
+
+    {
+        let state = state.clone();
+        let widgets = widgets.clone();
+        mag_spin.connect_value_changed(move |spin| {
+            render_ly::set_lyrics_magnification(spin.value());
+            let mut p = crate::preferences::load();
+            p.lyrics_magnification = spin.value();
+            if let Err(e) = crate::preferences::save(&p) {
+                eprintln!("Failed to save preferences: {e}");
+            }
+            // Current-mag definition just changed → every item's tier may have moved.
+            state.borrow_mut().invalidate_all_renders();
+            refresh_display(&state, &widgets);
+            pump_prefetch(&state);
+        });
+    }
+
+    license_entry.connect_changed(|entry| {
+        let text = entry.text();
+        let text = text.trim();
+        if text.is_empty() || is_ccli_license(text) {
+            entry.remove_css_class("error");
+            let mut p = crate::preferences::load();
+            p.ccli_license = (!text.is_empty()).then(|| text.to_string());
+            if let Err(e) = crate::preferences::save(&p) {
+                eprintln!("Failed to save preferences: {e}");
+            }
+        } else {
+            entry.add_css_class("error");
+        }
+    });
+
+    dialog.connect_response(|dlg, _| dlg.destroy());
+    dialog.show();
+}
+
 pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
     // Load help-button CSS
     let css = gtk::CssProvider::new();
@@ -753,11 +832,7 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
 	let remove_btn = gtk::Button::with_label("Remove song");
     let clear_btn = gtk::Button::with_label("Clear liturgy");
     let edit_btn = gtk::ToggleButton::with_label("Edit");
-    let lyrics_mag_label = gtk::Label::new(Some("Lyrics ×"));
-    let lyrics_mag_spin = gtk::SpinButton::with_range(0.5, 3.0, 0.1);
-    lyrics_mag_spin.set_digits(1);
-    lyrics_mag_spin.set_value(render_ly::lyrics_magnification());
-    lyrics_mag_spin.set_tooltip_text(Some("Lyrics font-size magnification"));
+    let settings_btn = gtk::Button::with_label("Settings");
 
     let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     spacer.set_hexpand(true);
@@ -771,8 +846,7 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
 		remove_btn.upcast_ref(),
         clear_btn.upcast_ref(),
         edit_btn.upcast_ref(),
-        lyrics_mag_label.upcast_ref(),
-        lyrics_mag_spin.upcast_ref(),
+        settings_btn.upcast_ref(),
     ] {
         nav_row.append(w);
     }
@@ -1109,18 +1183,8 @@ Put <tt>(</tt> after the first note and <tt>)</tt> after the last note:
         refresh_display(&state, &widgets);
     });
 
-    // Lyrics magnification
-    connect!(lyrics_mag_spin, connect_value_changed, [state, widgets], move |spin| {
-        render_ly::set_lyrics_magnification(spin.value());
-        let mut p = crate::preferences::load();
-        p.lyrics_magnification = spin.value();
-        if let Err(e) = crate::preferences::save(&p) {
-            eprintln!("Failed to save preferences: {e}");
-        }
-        // Current-mag definition just changed → every item's tier may have moved.
-        state.borrow_mut().invalidate_all_renders();
-        refresh_display(&state, &widgets);
-        pump_prefetch(&state);
+    connect!(settings_btn, connect_clicked, [window, state, widgets], move |_| {
+        show_settings(&window, &state, &widgets);
     });
 
     // All button — check all and add immediately
@@ -1506,7 +1570,7 @@ Put <tt>(</tt> after the first note and <tt>)</tt> after the last note:
 
     // ── Copyright acceptance ──
     let prefs = crate::preferences::load();
-    if prefs.copyright_accepted {
+    if prefs.ccli_license.is_some() {
         proceed_after_copyright();
     } else {
         let dialog = gtk::MessageDialog::new(
@@ -1515,23 +1579,54 @@ Put <tt>(</tt> after the first note and <tt>)</tt> after the last note:
             gtk::MessageType::Info,
             gtk::ButtonsType::None,
             "These songs are under copyright by the standing committee for the Book of Praise. \
-             If you do not have a corporate license to use these songs, this program is not for you.",
+             Enter your CCLI License number to continue.",
         );
         dialog.set_title(Some("Copyright Notice"));
         dialog.add_button("Exit", gtk::ResponseType::Close);
         dialog.add_button("Accept", gtk::ResponseType::Accept);
+        dialog.set_response_sensitive(gtk::ResponseType::Accept, false);
 
-        let dont_show = gtk::CheckButton::with_label("Do not show again");
-        dont_show.set_margin_top(8);
-        dialog.content_area().append(&dont_show);
+        let entry_box = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        entry_box.set_margin_top(8);
+        entry_box.set_margin_start(30);
+        entry_box.set_margin_end(30);
+        let license_entry = gtk::Entry::new();
+        license_entry.set_hexpand(true);
+        license_entry.set_input_purpose(gtk::InputPurpose::Digits);
+        entry_box.append(&gtk::Label::new(Some("CCLI License number:")));
+        entry_box.append(&license_entry);
+        dialog.content_area().append(&entry_box);
+
+        let remember = gtk::CheckButton::with_label("Remember this setting");
+        remember.set_margin_top(8);
+        remember.set_margin_bottom(8);
+        remember.set_margin_start(30);
+        remember.set_margin_end(30);
+        dialog.content_area().append(&remember);
+
+        {
+            let dialog = dialog.clone();
+            license_entry.connect_changed(move |entry| {
+                let ok = is_ccli_license(entry.text().trim());
+                dialog.set_response_sensitive(gtk::ResponseType::Accept, ok);
+            });
+        }
+        {
+            let dialog = dialog.clone();
+            license_entry.connect_activate(move |entry| {
+                if is_ccli_license(entry.text().trim()) {
+                    dialog.response(gtk::ResponseType::Accept);
+                }
+            });
+        }
 
         let window_for_exit = window.clone();
         let proceed = proceed_after_copyright.clone();
         dialog.connect_response(move |dlg, resp| {
             if resp == gtk::ResponseType::Accept {
-                if dont_show.is_active() {
+                if remember.is_active() {
                     let mut p = crate::preferences::load();
-                    p.copyright_accepted = true;
+                    p.ccli_license = Some(license_entry.text().trim().to_string());
                     if let Err(e) = crate::preferences::save(&p) {
                         eprintln!("Failed to save preferences: {e}");
                     }
