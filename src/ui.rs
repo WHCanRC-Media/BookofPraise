@@ -526,9 +526,13 @@ fn is_ccli_license(text: &str) -> bool {
     !text.is_empty() && text.chars().all(|c| c.is_ascii_digit())
 }
 
-fn show_settings(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets) {
-    let prefs = crate::preferences::load();
+fn redraw_with_licenses(state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets, licenses: crate::rendering::Licenses) {
+    crate::rendering::set_licenses(licenses);
+    state.borrow_mut().texture_cache.clear();
+    refresh_display(state, widgets);
+}
 
+fn show_settings(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets) {
     let dialog = gtk::Dialog::with_buttons(
         Some("Settings"),
         Some(parent),
@@ -553,15 +557,26 @@ fn show_settings(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>,
     grid.attach(&mag_label, 0, 0, 1, 1);
     grid.attach(&mag_spin, 1, 0, 1, 1);
 
+    let licenses = crate::rendering::licenses();
+
     let license_label = gtk::Label::new(Some("CCLI License number"));
     license_label.set_halign(gtk::Align::Start);
     let license_entry = gtk::Entry::new();
     license_entry.set_input_purpose(gtk::InputPurpose::Digits);
     license_entry.set_hexpand(true);
-    license_entry.set_text(prefs.ccli_license.as_deref().unwrap_or(""));
+    license_entry.set_text(licenses.ccli.as_deref().unwrap_or(""));
     license_entry.set_tooltip_text(Some("Leave empty to be asked at the next startup"));
     grid.attach(&license_label, 0, 1, 1, 1);
     grid.attach(&license_entry, 1, 1, 1, 1);
+
+    let streaming_label = gtk::Label::new(Some("Streaming License number"));
+    streaming_label.set_halign(gtk::Align::Start);
+    let streaming_entry = gtk::Entry::new();
+    streaming_entry.set_hexpand(true);
+    streaming_entry.set_text(licenses.streaming.as_deref().unwrap_or(""));
+    streaming_entry.set_tooltip_text(Some("Leave empty to leave it off the slides"));
+    grid.attach(&streaming_label, 0, 2, 1, 1);
+    grid.attach(&streaming_entry, 1, 2, 1, 1);
 
     dialog.content_area().append(&grid);
 
@@ -587,17 +602,42 @@ fn show_settings(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>,
         let text = text.trim();
         if text.is_empty() || is_ccli_license(text) {
             entry.remove_css_class("error");
+            let ccli = (!text.is_empty()).then(|| text.to_string());
             let mut p = crate::preferences::load();
-            p.ccli_license = (!text.is_empty()).then(|| text.to_string());
+            p.ccli_license = ccli.clone();
             if let Err(e) = crate::preferences::save(&p) {
                 eprintln!("Failed to save preferences: {e}");
             }
+            crate::rendering::set_licenses(crate::rendering::Licenses {
+                ccli,
+                ..crate::rendering::licenses()
+            });
         } else {
             entry.add_css_class("error");
         }
     });
 
-    dialog.connect_response(|dlg, _| dlg.destroy());
+    streaming_entry.connect_changed(|entry| {
+        let text = entry.text();
+        let text = text.trim();
+        let streaming = (!text.is_empty()).then(|| text.to_string());
+        let mut p = crate::preferences::load();
+        p.streaming_license = streaming.clone();
+        if let Err(e) = crate::preferences::save(&p) {
+            eprintln!("Failed to save preferences: {e}");
+        }
+        crate::rendering::set_licenses(crate::rendering::Licenses {
+            streaming,
+            ..crate::rendering::licenses()
+        });
+    });
+
+    let state = state.clone();
+    let widgets = widgets.clone();
+    dialog.connect_response(move |dlg, _| {
+        dlg.destroy();
+        redraw_with_licenses(&state, &widgets, crate::rendering::licenses());
+    });
     dialog.show();
 }
 
@@ -618,6 +658,10 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
     // Apply saved preferences before any UI widget reads them.
     let startup_prefs = crate::preferences::load();
     render_ly::set_lyrics_magnification(startup_prefs.lyrics_magnification);
+    crate::rendering::set_licenses(crate::rendering::Licenses {
+        ccli: startup_prefs.ccli_license.clone(),
+        streaming: startup_prefs.streaming_license.clone(),
+    });
 
     let window = gtk::ApplicationWindow::builder()
         .application(app)
@@ -1622,15 +1666,22 @@ Put <tt>(</tt> after the first note and <tt>)</tt> after the last note:
 
         let window_for_exit = window.clone();
         let proceed = proceed_after_copyright.clone();
+        let state = state.clone();
+        let widgets = widgets.clone();
         dialog.connect_response(move |dlg, resp| {
             if resp == gtk::ResponseType::Accept {
+                let ccli = license_entry.text().trim().to_string();
                 if remember.is_active() {
                     let mut p = crate::preferences::load();
-                    p.ccli_license = Some(license_entry.text().trim().to_string());
+                    p.ccli_license = Some(ccli.clone());
                     if let Err(e) = crate::preferences::save(&p) {
                         eprintln!("Failed to save preferences: {e}");
                     }
                 }
+                redraw_with_licenses(&state, &widgets, crate::rendering::Licenses {
+                    ccli: Some(ccli),
+                    ..crate::rendering::licenses()
+                });
                 dlg.destroy();
                 proceed();
             } else {

@@ -13,6 +13,47 @@ use crate::render_ly;
 
 pub const DEFAULT_RENDER_WIDTH: u32 = 2400;
 
+#[derive(Clone, Default)]
+pub struct Licenses {
+    pub ccli: Option<String>,
+    pub streaming: Option<String>,
+}
+
+// Held for the session because a CCLI number entered without "Remember" is never saved.
+static LICENSES: Mutex<Licenses> = Mutex::new(Licenses { ccli: None, streaming: None });
+
+pub fn licenses() -> Licenses {
+    LICENSES.lock().unwrap().clone()
+}
+
+pub fn set_licenses(licenses: Licenses) {
+    *LICENSES.lock().unwrap() = licenses;
+}
+
+fn license_notice() -> Option<String> {
+    let l = licenses();
+    let parts: Vec<String> = [
+        l.ccli.map(|n| format!("CCLI License #{n}")),
+        l.streaming.map(|n| format!("Streaming License #{n}")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    (!parts.is_empty()).then(|| format!("Music used by permission {}", parts.join(", ")))
+}
+
+fn xml_escape(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+fn notice_font_size(render_width: u32) -> f32 {
+    render_width as f32 / 90.0
+}
+
+fn notice_pad(render_width: u32) -> u32 {
+    (notice_font_size(render_width) * 1.6) as u32
+}
+
 pub type Pixmap = resvg::tiny_skia::Pixmap;
 
 
@@ -55,7 +96,7 @@ pub fn load_svg_pixmap(path: &Path, render_width: u32) -> Option<Pixmap> {
 }
 
 /// Crop white edges, center in 16:9 frame with title padding.
-pub fn crop_and_frame(src: &Pixmap, render_width: u32) -> Option<Pixmap> {
+pub fn crop_and_frame(src: &Pixmap, render_width: u32, reserve_notice: bool) -> Option<Pixmap> {
     let output_w = render_width;
     let output_h = render_width * 9 / 16;
     let title_pad = render_width / 30;
@@ -81,7 +122,8 @@ pub fn crop_and_frame(src: &Pixmap, render_width: u32) -> Option<Pixmap> {
     // Scale content to fit frame with a small margin on the sides
     let frame_margin = 2_usize;
     let avail_w = output_w as usize - frame_margin * 2;
-    let avail_h = (output_h - title_pad) as usize - frame_margin * 2;
+    let notice_pad = if reserve_notice { notice_pad(render_width) } else { 0 };
+    let avail_h = (output_h - title_pad - notice_pad) as usize - frame_margin * 2;
     let scale = (avail_w as f32 / cw as f32)
         .min(avail_h as f32 / ch as f32);
     let (sw, sh) = ((cw as f32 * scale) as usize, (ch as f32 * scale) as usize);
@@ -115,11 +157,7 @@ fn render_title(pixmap: &mut Pixmap, slide: &Slide, render_width: u32) {
         })
         .collect();
 
-    let title = slide
-        .title
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;");
+    let title = xml_escape(&slide.title);
 
     let w = pixmap.width();
     let svg = format!(
@@ -133,6 +171,30 @@ fn render_title(pixmap: &mut Pixmap, slide: &Slide, render_width: u32) {
         cx = w / 2,
         y = font_size * 1.3,
         fs = font_size,
+    );
+
+    let mut opt = resvg::usvg::Options::default();
+    *opt.fontdb_mut() = FONTDB.clone();
+    if let Ok(tree) = resvg::usvg::Tree::from_data(svg.as_bytes(), &opt) {
+        resvg::render(
+            &tree,
+            resvg::tiny_skia::Transform::default(),
+            &mut pixmap.as_mut(),
+        );
+    }
+}
+
+fn render_license_notice(pixmap: &mut Pixmap, notice: &str, render_width: u32) {
+    let font_size = notice_font_size(render_width);
+    let (w, h) = (pixmap.width(), pixmap.height());
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
+          <text x="{x}" y="{y}" font-family="serif" font-size="{font_size}"
+                text-anchor="end" fill="rgb(68,68,68)">{notice}</text>
+        </svg>"#,
+        x = w as f32 - font_size * 0.6,
+        y = h as f32 - font_size * 0.5,
+        notice = xml_escape(notice),
     );
 
     let mut opt = resvg::usvg::Options::default();
@@ -160,8 +222,12 @@ pub fn load_slide_texture(slide: &Slide, render_width: u32) -> Option<gdk::Textu
     );
     let raw = load_svg_pixmap(&cached, render_width)?;
 
-    let mut framed = crop_and_frame(&raw, render_width)?;
+    let notice = license_notice();
+    let mut framed = crop_and_frame(&raw, render_width, notice.is_some())?;
     render_title(&mut framed, slide, render_width);
+    if let Some(notice) = notice {
+        render_license_notice(&mut framed, &notice, render_width);
+    }
 
     let (w, h) = (framed.width(), framed.height());
     let bytes = glib::Bytes::from(framed.data());
