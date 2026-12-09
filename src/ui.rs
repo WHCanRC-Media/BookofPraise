@@ -737,19 +737,23 @@ fn redraw_with_licenses(state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets,
     refresh_display(state, widgets);
 }
 
-fn export_button() -> gtk::Button {
+fn icon_button(svg: &'static str, tooltip: &str) -> gtk::Button {
     let icon = gtk::Image::new();
     icon.set_pixel_size(16);
     // The icon takes the button's text colour, which is only known once the widget is styled.
-    icon.connect_realize(|image| {
+    icon.connect_realize(move |image| {
         let color = image.style_context().color();
         let size = 16 * image.scale_factor().max(1) as u32;
-        let texture = crate::rendering::icon_texture(include_str!("../assets/presentation-symbolic.svg"), &color, size);
-        image.set_paintable(texture.as_ref());
+        image.set_paintable(crate::rendering::icon_texture(svg, &color, size).as_ref());
     });
     let button = gtk::Button::new();
     button.set_child(Some(&icon));
-    button.set_tooltip_text(Some("Export to PowerPoint"));
+    button.set_tooltip_text(Some(tooltip));
+    button
+}
+
+fn export_button() -> gtk::Button {
+    let button = icon_button(include_str!("../assets/presentation-symbolic.svg"), "Export to PowerPoint");
     button.set_visible(crate::preferences::load().allow_pptx_export);
     button
 }
@@ -1122,7 +1126,7 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
 	let remove_btn = gtk::Button::with_label("Remove song");
     let clear_btn = gtk::Button::with_label("Clear liturgy");
     let edit_btn = gtk::ToggleButton::with_label("Edit");
-    let settings_btn = gtk::Button::with_label("Settings");
+    let settings_btn = icon_button(include_str!("../assets/gear-symbolic.svg"), "Settings");
     let export_btn = export_button();
 
     let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);

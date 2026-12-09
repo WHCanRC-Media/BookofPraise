@@ -143,7 +143,7 @@ Click *Clear liturgy* (bottom centre) to remove all songs and start over.
 
 === Exporting to PowerPoint
 
-PowerPoint export is off until you tick *Allow PowerPoint export* in *Settings*; that shows the export button, a screen icon at the bottom centre.
+PowerPoint export is off until you tick *Allow PowerPoint export* in *Settings* (the gear button); that shows the export button, a screen icon at the bottom centre.
 Click it and choose where to save the file.
 Each slide of the liturgy becomes one PowerPoint slide, laid out as it is on screen.
 Songs that have not been rendered yet are rendered first, which can take a little while.
