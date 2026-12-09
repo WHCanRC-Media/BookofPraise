@@ -50,8 +50,61 @@ fn notice_font_size(render_width: u32) -> f32 {
     render_width as f32 / 90.0
 }
 
-fn notice_pad(render_width: u32) -> u32 {
-    (notice_font_size(render_width) * 1.6) as u32
+/// Text placed around the music on a slide.
+pub struct Annotations {
+    pub tune: Option<String>,
+    pub composer: Option<String>,
+    pub footer: Vec<String>,
+}
+
+impl Annotations {
+    pub fn for_slide(slide: &Slide) -> Self {
+        let meta = render_ly::read_song_meta(&slide.song_dir);
+        let footer = match &meta.credit {
+            Some(credit) => credit_lines(credit),
+            None => license_notice().into_iter().collect(),
+        };
+        Self { tune: meta.tune, composer: meta.composer, footer }
+    }
+
+    fn has_attribution(&self) -> bool {
+        self.tune.is_some() || self.composer.is_some()
+    }
+
+    fn top_pad(&self, render_width: u32) -> u32 {
+        let extra = if self.has_attribution() { notice_font_size(render_width) * 1.5 } else { 0.0 };
+        render_width / 30 + extra as u32
+    }
+
+    fn bottom_pad(&self, render_width: u32) -> u32 {
+        if self.footer.is_empty() {
+            return 0;
+        }
+        (notice_font_size(render_width) * (0.35 + FOOTER_LINE_HEIGHT * self.footer.len() as f32)) as u32
+    }
+}
+
+const FOOTER_LINE_HEIGHT: f32 = 1.25;
+
+fn credit_lines(credit: &render_ly::Credit) -> Vec<String> {
+    let title = if credit.authors.is_empty() {
+        format!("\u{201C}{}\u{201D}", credit.title)
+    } else {
+        format!("\u{201C}{},\u{201D} by {}", credit.title, credit.authors)
+    };
+    let l = licenses();
+    let license: Vec<String> = [
+        l.ccli.map(|n| format!("CCLI # {n}")),
+        l.streaming.map(|n| format!("Streaming License # {n}")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let mut lines = vec![title, credit.copyright.clone()];
+    if !license.is_empty() {
+        lines.push(license.join(", "));
+    }
+    lines
 }
 
 pub type Pixmap = resvg::tiny_skia::Pixmap;
@@ -96,10 +149,9 @@ pub fn load_svg_pixmap(path: &Path, render_width: u32) -> Option<Pixmap> {
 }
 
 /// Crop white edges, center in 16:9 frame with title padding.
-pub fn crop_and_frame(src: &Pixmap, render_width: u32, reserve_notice: bool) -> Option<Pixmap> {
+pub fn crop_and_frame(src: &Pixmap, render_width: u32, title_pad: u32, notice_pad: u32) -> Option<Pixmap> {
     let output_w = render_width;
     let output_h = render_width * 9 / 16;
-    let title_pad = render_width / 30;
 
     let (w, h) = (src.width() as usize, src.height() as usize);
     let px = src.pixels();
@@ -122,7 +174,6 @@ pub fn crop_and_frame(src: &Pixmap, render_width: u32, reserve_notice: bool) -> 
     // Scale content to fit frame with a small margin on the sides
     let frame_margin = 2_usize;
     let avail_w = output_w as usize - frame_margin * 2;
-    let notice_pad = if reserve_notice { notice_pad(render_width) } else { 0 };
     let avail_h = (output_h - title_pad - notice_pad) as usize - frame_margin * 2;
     let scale = (avail_w as f32 / cw as f32)
         .min(avail_h as f32 / ch as f32);
@@ -172,31 +223,50 @@ fn render_title(pixmap: &mut Pixmap, slide: &Slide, render_width: u32) {
         y = font_size * 1.3,
         fs = font_size,
     );
-
-    let mut opt = resvg::usvg::Options::default();
-    *opt.fontdb_mut() = FONTDB.clone();
-    if let Ok(tree) = resvg::usvg::Tree::from_data(svg.as_bytes(), &opt) {
-        resvg::render(
-            &tree,
-            resvg::tiny_skia::Transform::default(),
-            &mut pixmap.as_mut(),
-        );
-    }
+    render_overlay(pixmap, &svg);
 }
 
-fn render_license_notice(pixmap: &mut Pixmap, notice: &str, render_width: u32) {
+fn render_attribution(pixmap: &mut Pixmap, annotations: &Annotations, render_width: u32) {
     let font_size = notice_font_size(render_width);
-    let (w, h) = (pixmap.width(), pixmap.height());
+    let w = pixmap.width() as f32;
+    let y = render_width as f32 / 30.0 + font_size * 1.1;
+    let text = |x: f32, anchor: &str, value: &Option<String>| {
+        value.as_deref().map_or(String::new(), |v| {
+            format!(r#"<text x="{x}" y="{y}" text-anchor="{anchor}">{}</text>"#, xml_escape(v))
+        })
+    };
     let svg = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
-          <text x="{x}" y="{y}" font-family="serif" font-size="{font_size}"
-                text-anchor="end" fill="rgb(68,68,68)">{notice}</text>
+          <g font-family="serif" font-size="{font_size}" fill="rgb(68,68,68)">{tune}{composer}</g>
         </svg>"#,
-        x = w as f32 - font_size * 0.6,
-        y = h as f32 - font_size * 0.5,
-        notice = xml_escape(notice),
+        h = pixmap.height(),
+        tune = text(font_size * 0.6, "start", &annotations.tune),
+        composer = text(w - font_size * 0.6, "end", &annotations.composer),
     );
+    render_overlay(pixmap, &svg);
+}
 
+fn render_footer(pixmap: &mut Pixmap, lines: &[String], render_width: u32) {
+    let font_size = notice_font_size(render_width);
+    let (w, h) = (pixmap.width() as f32, pixmap.height() as f32);
+    let last = lines.len().saturating_sub(1);
+    let texts: String = lines
+        .iter()
+        .enumerate()
+        .map(|(i, line)| {
+            let y = h - font_size * 0.5 - (last - i) as f32 * font_size * FOOTER_LINE_HEIGHT;
+            format!(r#"<text x="{x}" y="{y}">{}</text>"#, xml_escape(line), x = w - font_size * 0.6)
+        })
+        .collect();
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
+          <g font-family="serif" font-size="{font_size}" text-anchor="end" fill="rgb(68,68,68)">{texts}</g>
+        </svg>"#
+    );
+    render_overlay(pixmap, &svg);
+}
+
+fn render_overlay(pixmap: &mut Pixmap, svg: &str) {
     let mut opt = resvg::usvg::Options::default();
     *opt.fontdb_mut() = FONTDB.clone();
     if let Ok(tree) = resvg::usvg::Tree::from_data(svg.as_bytes(), &opt) {
@@ -222,12 +292,16 @@ pub fn load_slide_texture(slide: &Slide, render_width: u32) -> Option<gdk::Textu
     );
     let raw = load_svg_pixmap(&cached, render_width)?;
 
-    let notice = license_notice();
-    let mut framed = crop_and_frame(&raw, render_width, notice.is_some())?;
+    let annotations = Annotations::for_slide(slide);
+    let mut framed = crop_and_frame(
+        &raw,
+        render_width,
+        annotations.top_pad(render_width),
+        annotations.bottom_pad(render_width),
+    )?;
     render_title(&mut framed, slide, render_width);
-    if let Some(notice) = notice {
-        render_license_notice(&mut framed, &notice, render_width);
-    }
+    render_attribution(&mut framed, &annotations, render_width);
+    render_footer(&mut framed, &annotations.footer, render_width);
 
     let (w, h) = (framed.width(), framed.height());
     let bytes = glib::Bytes::from(framed.data());
@@ -281,3 +355,4 @@ pub fn save_current_png(texture: &gdk::Texture) {
         let _ = tx.send(texture.clone());
     }
 }
+
