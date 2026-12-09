@@ -22,6 +22,7 @@ pub struct Crop {
 
 #[derive(Clone, Copy)]
 pub enum Align {
+    Left,
     Center,
     Right,
 }
@@ -434,6 +435,7 @@ fn picture(slide: &Slide) -> String {
 
 fn text_box(id: usize, text: &TextBox) -> String {
     let (algn, anchor) = match text.align {
+        Align::Left => ("l", "b"),
         Align::Center => ("ctr", "t"),
         Align::Right => ("r", "b"),
     };

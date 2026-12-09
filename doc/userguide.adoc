@@ -84,7 +84,7 @@ right to begin.
 image::main-window.png[Main window,800]
 
 *Slide display* (centre)::
-The main area showing the current verse as sheet music. The title bar at the top of the slide shows the song name and verse numbers. The current verse number is shown in black; the other verses in grey.
+The main area showing the current verse as sheet music. The title bar at the top of the slide shows the song name and verse numbers. The current verse number is shown in black; the other verses in grey. The tune name and composer appear in small type under the title, and the licence numbers at the bottom right. For songs that carry a copyright notice, the bottom right shows the credit CCLI requires: the song title and authors, the copyright notice and your licence number.
 
 *Liturgy summary* (bottom left)::
 Shows the list of songs you have added for the service (e.g., "Liturgy: Psalm 42 (1,2,3) | Hymn 1 (1,2)").

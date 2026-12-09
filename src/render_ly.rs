@@ -151,20 +151,39 @@ impl SplitStyle {
 
 }
 
+/// The copyright information CCLI requires to be shown for a song.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Credit {
+    pub title: String,
+    #[serde(default)]
+    pub authors: String,
+    pub copyright: String,
+}
+
 /// Song metadata stored in `song.yaml`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SongMeta {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub composer: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tune: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credit: Option<Credit>,
     #[serde(default)]
     pub split_style: SplitStyle,
+    /// Keys this version does not use, kept so saving from the editor does not drop them.
+    #[serde(flatten)]
+    pub other: std::collections::BTreeMap<String, serde_yaml::Value>,
 }
 
 impl Default for SongMeta {
     fn default() -> Self {
         SongMeta {
             composer: None,
+            tune: None,
+            credit: None,
             split_style: SplitStyle::Default,
+            other: Default::default(),
         }
     }
 }
@@ -184,7 +203,7 @@ pub fn read_song_meta(song_dir: &Path) -> SongMeta {
             .filter(|s| !s.is_empty());
         SongMeta {
             composer,
-            split_style: SplitStyle::Default,
+            ..Default::default()
         }
     }
 }
@@ -1713,5 +1732,14 @@ mod tests {
             beam_slurred_eighths("a8[( b8 c8]) d8( e8)"),
             "a8[( b8 c8]) d8[( e8])"
         );
+    }
+
+    #[test]
+    fn song_meta_round_trip_keeps_unknown_keys() {
+        let yaml = "composer: Johann Crüger, 1653\ntune: Oblation\nsplit_style: default\nverified:\n  1: 1\n";
+        let meta: super::SongMeta = serde_yaml::from_str(yaml).unwrap();
+        assert_eq!(meta.tune.as_deref(), Some("Oblation"));
+        let again: serde_yaml::Value = serde_yaml::from_str(&serde_yaml::to_string(&meta).unwrap()).unwrap();
+        assert_eq!(again, serde_yaml::from_str::<serde_yaml::Value>(yaml).unwrap());
     }
 }

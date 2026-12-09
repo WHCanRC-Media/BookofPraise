@@ -654,11 +654,10 @@ fn write_pptx(
             .map_err(|e| format!("could not use the template {}: {e}", t.display()))?,
         None => crate::pptx::Template::plain(),
     };
-    let notice = crate::rendering::license_notice();
     let pptx_slides = slides
         .iter()
         .map(|sl| {
-            crate::rendering::pptx_slide(sl, render_width, notice.as_deref(), &deck)
+            crate::rendering::pptx_slide(sl, render_width, &deck)
                 .ok_or_else(|| format!("could not load {} verse {}", sl.title, sl.current_verse))
         })
         .collect::<Result<Vec<_>, _>>()?;
