@@ -750,6 +750,7 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
     let prev_btn = gtk::Button::with_label("Prev");
     let nav_label = gtk::Label::new(Some("0/0"));
     let next_btn = gtk::Button::with_label("Next");
+	let remove_btn = gtk::Button::with_label("Remove song");
     let clear_btn = gtk::Button::with_label("Clear liturgy");
     let edit_btn = gtk::ToggleButton::with_label("Edit");
     let lyrics_mag_label = gtk::Label::new(Some("Lyrics ×"));
@@ -766,8 +767,9 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
         prev_btn.upcast_ref::<gtk::Widget>(),
         nav_label.upcast_ref(),
         next_btn.upcast_ref(),
-        clear_btn.upcast_ref(),
         spacer.upcast_ref(),
+		remove_btn.upcast_ref(),
+        clear_btn.upcast_ref(),
         edit_btn.upcast_ref(),
         lyrics_mag_label.upcast_ref(),
         lyrics_mag_spin.upcast_ref(),
@@ -1012,7 +1014,17 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
             load_editor_contents(&state.borrow(), &editor);
         }
     });
-
+	
+	// Remove current song
+    connect!(remove_btn, connect_clicked, [state, widgets, liturgy_label, editor_panel, editor], move |_| {
+        state.borrow_mut().remove_current_song();
+        refresh_display(&state, &widgets);
+        refresh_liturgy(&state.borrow(), &liturgy_label);
+        if editor_panel.is_visible() {
+            load_editor_contents(&state.borrow(), &editor);
+        }
+    });
+	
     // Clear
     connect!(clear_btn, connect_clicked, [state, widgets, liturgy_label], move |_| {
         { let mut s = state.borrow_mut(); s.liturgy.clear(); s.rebuild_slides(); }
