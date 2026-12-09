@@ -526,8 +526,8 @@ fn is_ccli_license(text: &str) -> bool {
     !text.is_empty() && text.chars().all(|c| c.is_ascii_digit())
 }
 
-fn redraw_with_licenses(state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets, licenses: crate::rendering::Licenses) {
-    crate::rendering::set_licenses(licenses);
+fn redraw_with_license(state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets, ccli: Option<String>) {
+    crate::rendering::set_ccli_license(ccli);
     state.borrow_mut().texture_cache.clear();
     refresh_display(state, widgets);
 }
@@ -557,26 +557,16 @@ fn show_settings(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>,
     grid.attach(&mag_label, 0, 0, 1, 1);
     grid.attach(&mag_spin, 1, 0, 1, 1);
 
-    let licenses = crate::rendering::licenses();
-
     let license_label = gtk::Label::new(Some("CCLI License number"));
     license_label.set_halign(gtk::Align::Start);
     let license_entry = gtk::Entry::new();
     license_entry.set_input_purpose(gtk::InputPurpose::Digits);
     license_entry.set_hexpand(true);
-    license_entry.set_text(licenses.ccli.as_deref().unwrap_or(""));
+    license_entry.set_text(crate::rendering::ccli_license().as_deref().unwrap_or(""));
     license_entry.set_tooltip_text(Some("Leave empty to be asked at the next startup"));
     grid.attach(&license_label, 0, 1, 1, 1);
     grid.attach(&license_entry, 1, 1, 1, 1);
 
-    let streaming_label = gtk::Label::new(Some("Streaming License number"));
-    streaming_label.set_halign(gtk::Align::Start);
-    let streaming_entry = gtk::Entry::new();
-    streaming_entry.set_hexpand(true);
-    streaming_entry.set_text(licenses.streaming.as_deref().unwrap_or(""));
-    streaming_entry.set_tooltip_text(Some("Leave empty to leave it off the slides"));
-    grid.attach(&streaming_label, 0, 2, 1, 1);
-    grid.attach(&streaming_entry, 1, 2, 1, 1);
 
     dialog.content_area().append(&grid);
 
@@ -608,35 +598,17 @@ fn show_settings(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>,
             if let Err(e) = crate::preferences::save(&p) {
                 eprintln!("Failed to save preferences: {e}");
             }
-            crate::rendering::set_licenses(crate::rendering::Licenses {
-                ccli,
-                ..crate::rendering::licenses()
-            });
+            crate::rendering::set_ccli_license(ccli);
         } else {
             entry.add_css_class("error");
         }
-    });
-
-    streaming_entry.connect_changed(|entry| {
-        let text = entry.text();
-        let text = text.trim();
-        let streaming = (!text.is_empty()).then(|| text.to_string());
-        let mut p = crate::preferences::load();
-        p.streaming_license = streaming.clone();
-        if let Err(e) = crate::preferences::save(&p) {
-            eprintln!("Failed to save preferences: {e}");
-        }
-        crate::rendering::set_licenses(crate::rendering::Licenses {
-            streaming,
-            ..crate::rendering::licenses()
-        });
     });
 
     let state = state.clone();
     let widgets = widgets.clone();
     dialog.connect_response(move |dlg, _| {
         dlg.destroy();
-        redraw_with_licenses(&state, &widgets, crate::rendering::licenses());
+        redraw_with_license(&state, &widgets, crate::rendering::ccli_license());
     });
     dialog.show();
 }
@@ -658,10 +630,7 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
     // Apply saved preferences before any UI widget reads them.
     let startup_prefs = crate::preferences::load();
     render_ly::set_lyrics_magnification(startup_prefs.lyrics_magnification);
-    crate::rendering::set_licenses(crate::rendering::Licenses {
-        ccli: startup_prefs.ccli_license.clone(),
-        streaming: startup_prefs.streaming_license.clone(),
-    });
+    crate::rendering::set_ccli_license(startup_prefs.ccli_license.clone());
 
     let window = gtk::ApplicationWindow::builder()
         .application(app)
@@ -1684,10 +1653,7 @@ Put <tt>(</tt> after the first note and <tt>)</tt> after the last note:
                         eprintln!("Failed to save preferences: {e}");
                     }
                 }
-                redraw_with_licenses(&state, &widgets, crate::rendering::Licenses {
-                    ccli: Some(ccli),
-                    ..crate::rendering::licenses()
-                });
+                redraw_with_license(&state, &widgets, Some(ccli));
                 dlg.destroy();
                 proceed();
             } else {
