@@ -1039,12 +1039,16 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
                         &s,
                         new_hover.as_ref().map(|(d, v)| (d.as_str(), *v)),
                     );
-                    if markup.is_empty() {
-                        label.set_text("");
-                    } else {
-                        label.set_markup(&markup);
-                    }
                     *h = new_hover;
+                    // Rewriting a label's links from inside its own event replaces controllers GTK is still dispatching to.
+                    let label = label.clone();
+                    glib::idle_add_local_once(move || {
+                        if markup.is_empty() {
+                            label.set_text("");
+                        } else {
+                            label.set_markup(&markup);
+                        }
+                    });
                 }
             });
         }
@@ -1056,7 +1060,9 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
                 let mut h = last_hover.borrow_mut();
                 if h.is_some() {
                     *h = None;
-                    refresh_liturgy(&state.borrow(), &label);
+                    let label = label.clone();
+                    let state = state.clone();
+                    glib::idle_add_local_once(move || refresh_liturgy(&state.borrow(), &label));
                 }
             });
         }
