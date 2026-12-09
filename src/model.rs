@@ -81,12 +81,6 @@ impl SongNum {
         }
         s
     }
-
-    /// The plain number, if this song has no letter on it. Used where a rule
-    /// is written in terms of the original numbering, such as hymn tracking.
-    pub fn as_plain(&self) -> Option<u32> {
-        (self.prefix.is_none() && self.suffix.is_none()).then_some(self.num)
-    }
 }
 
 impl std::fmt::Display for SongNum {
@@ -662,13 +656,6 @@ mod tests {
         for input in ["4a1", "a1b", "", "a", "psalm4", "4 a"] {
             assert!(input.parse::<SongNum>().is_err(), "{input} must not parse");
         }
-    }
-
-    #[test]
-    fn only_plain_numbers_are_plain() {
-        assert_eq!("38".parse::<SongNum>().unwrap().as_plain(), Some(38));
-        assert_eq!("a1".parse::<SongNum>().unwrap().as_plain(), None);
-        assert_eq!("4a".parse::<SongNum>().unwrap().as_plain(), None);
     }
 
     #[test]
