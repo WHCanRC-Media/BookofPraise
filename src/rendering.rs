@@ -50,6 +50,10 @@ fn notice_font_size(render_width: u32) -> f32 {
     render_width as f32 / 90.0
 }
 
+pub fn title_font_size(render_width: u32) -> f32 {
+    render_width as f32 / 40.0
+}
+
 /// Text placed around the music on a slide.
 pub struct Annotations {
     pub tune: Option<String>,
@@ -67,13 +71,8 @@ impl Annotations {
         Self { tune: meta.tune, composer: meta.composer, footer }
     }
 
-    fn has_attribution(&self) -> bool {
-        self.tune.is_some() || self.composer.is_some()
-    }
-
     fn top_pad(&self, render_width: u32) -> u32 {
-        let extra = if self.has_attribution() { notice_font_size(render_width) * 1.5 } else { 0.0 };
-        render_width / 30 + extra as u32
+        render_width / 30
     }
 
     fn bottom_pad(&self, render_width: u32) -> u32 {
@@ -213,7 +212,7 @@ pub fn crop_and_frame(src: &Pixmap, render_width: u32, title_pad: u32, notice_pa
 /// Render a song title and verse indicator into the top region of the pixmap
 /// using an inline SVG overlay. The current verse is shown in black, others in grey.
 fn render_title(pixmap: &mut Pixmap, slide: &Slide, render_width: u32) {
-    let font_size = render_width as f32 / 40.0;
+    let font_size = title_font_size(render_width);
 
     let verses: String = slide
         .all_verses
@@ -236,16 +235,29 @@ fn render_title(pixmap: &mut Pixmap, slide: &Slide, render_width: u32) {
         </svg>"#,
         h = (font_size * 2.0) as u32,
         cx = w / 2,
-        y = font_size * 1.3,
+        y = title_baseline(render_width),
         fs = font_size,
     );
     render_overlay(pixmap, &svg);
 }
 
+/// Serif capitals stand about this fraction of the font size above the baseline.
+const CAP_HEIGHT: f32 = 0.66;
+
+fn title_baseline(render_width: u32) -> f32 {
+    title_font_size(render_width) * 1.3
+}
+
+/// Baseline that puts the top of the tune and composer level with the top of the title.
+fn attribution_baseline(render_width: u32) -> f32 {
+    let title_top = title_baseline(render_width) - title_font_size(render_width) * CAP_HEIGHT;
+    title_top + notice_font_size(render_width) * CAP_HEIGHT
+}
+
 fn render_attribution(pixmap: &mut Pixmap, annotations: &Annotations, render_width: u32) {
     let font_size = notice_font_size(render_width);
     let w = pixmap.width() as f32;
-    let y = render_width as f32 / 30.0 + font_size * 1.1;
+    let y = attribution_baseline(render_width);
     let text = |x: f32, anchor: &str, value: &Option<String>| {
         value.as_deref().map_or(String::new(), |v| {
             format!(r#"<text x="{x}" y="{y}" text-anchor="{anchor}">{}</text>"#, xml_escape(v))
@@ -400,4 +412,5 @@ mod tests {
         assert!(footer(&"long credit text ".repeat(20)).footer_font_size(2400) < full);
     }
 }
+
 
