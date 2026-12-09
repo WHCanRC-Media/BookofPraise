@@ -13,33 +13,19 @@ use crate::render_ly;
 
 pub const DEFAULT_RENDER_WIDTH: u32 = 2400;
 
-#[derive(Clone, Default)]
-pub struct Licenses {
-    pub ccli: Option<String>,
-    pub streaming: Option<String>,
-}
-
 // Held for the session because a CCLI number entered without "Remember" is never saved.
-static LICENSES: Mutex<Licenses> = Mutex::new(Licenses { ccli: None, streaming: None });
+static CCLI_LICENSE: Mutex<Option<String>> = Mutex::new(None);
 
-pub fn licenses() -> Licenses {
-    LICENSES.lock().unwrap().clone()
+pub fn ccli_license() -> Option<String> {
+    CCLI_LICENSE.lock().unwrap().clone()
 }
 
-pub fn set_licenses(licenses: Licenses) {
-    *LICENSES.lock().unwrap() = licenses;
+pub fn set_ccli_license(license: Option<String>) {
+    *CCLI_LICENSE.lock().unwrap() = license;
 }
 
 fn license_notice() -> Option<String> {
-    let l = licenses();
-    let parts: Vec<String> = [
-        l.ccli.map(|n| format!("CCLI License #{n}")),
-        l.streaming.map(|n| format!("Streaming License #{n}")),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    (!parts.is_empty()).then(|| format!("Music used by permission {}", parts.join(", ")))
+    ccli_license().map(|n| format!("Music used by permission CCLI License #{n}"))
 }
 
 fn xml_escape(text: &str) -> String {
@@ -113,12 +99,7 @@ fn credit_line(credit: &render_ly::Credit) -> String {
     } else {
         format!("\u{201C}{},\u{201D} by {}", credit.title, credit.authors)
     };
-    let l = licenses();
-    let ccli = l.ccli.map_or("CCLI # not set".to_string(), |n| format!("CCLI # {n}"));
-    let license = match l.streaming {
-        Some(n) => format!("{ccli}, Streaming License # {n}"),
-        None => ccli,
-    };
+    let license = ccli_license().map_or("CCLI # not set".to_string(), |n| format!("CCLI # {n}"));
     format!("{title} \u{B7} {} \u{B7} {license}", credit.copyright)
 }
 
@@ -395,12 +376,12 @@ mod tests {
 
     #[test]
     fn credit_line_joins_the_scbp_parts_and_flags_a_missing_licence() {
-        set_licenses(Licenses { ccli: Some("12345678".into()), streaming: None });
+        set_ccli_license(Some("12345678".into()));
         assert_eq!(
             credit_line(&credit()),
             "\u{201C}How Long Will You Forget Me,\u{201D} by Christopher Idle \u{B7} © 1990 Jubilate Hymns Ltd. \u{B7} CCLI # 12345678"
         );
-        set_licenses(Licenses { ccli: None, streaming: None });
+        set_ccli_license(None);
         assert!(credit_line(&credit()).ends_with("CCLI # not set"));
     }
 
