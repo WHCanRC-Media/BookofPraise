@@ -526,13 +526,239 @@ fn is_ccli_license(text: &str) -> bool {
     !text.is_empty() && text.chars().all(|c| c.is_ascii_digit())
 }
 
+fn show_message(parent: &impl IsA<gtk::Window>, kind: gtk::MessageType, text: &str) {
+    let dialog = gtk::MessageDialog::new(Some(parent), gtk::DialogFlags::MODAL, kind, gtk::ButtonsType::Ok, text);
+    dialog.connect_response(|dlg, _| dlg.close());
+    dialog.show();
+}
+
+fn choose_pptx_path(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>) {
+    if state.borrow().slides.is_empty() {
+        show_message(parent, gtk::MessageType::Info, "Add songs to the liturgy before exporting.");
+        return;
+    }
+    let chooser = gtk::FileChooserNative::new(
+        Some("Export to PowerPoint"),
+        Some(parent),
+        gtk::FileChooserAction::Save,
+        Some("Export"),
+        Some("Cancel"),
+    );
+    chooser.set_current_name("liturgy.pptx");
+    let filter = gtk::FileFilter::new();
+    filter.set_name(Some("PowerPoint presentations"));
+    filter.add_pattern("*.pptx");
+    chooser.add_filter(&filter);
+
+    let parent = parent.clone();
+    let state = state.clone();
+    let keep_alive = chooser.clone();
+    chooser.connect_response(move |dlg, resp| {
+        let path = dlg.file().and_then(|f| f.path());
+        keep_alive.destroy();
+        if resp != gtk::ResponseType::Accept {
+            return;
+        }
+        if let Some(mut path) = path {
+            if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pptx")) {
+                path.as_mut_os_string().push(".pptx");
+            }
+            export_pptx(&parent, &state, path, crate::preferences::load().pptx_template);
+        }
+    });
+    chooser.show();
+}
+
+fn export_pptx(
+    parent: &gtk::ApplicationWindow,
+    state: &Rc<RefCell<AppState>>,
+    path: std::path::PathBuf,
+    template: Option<std::path::PathBuf>,
+) {
+    let mag_milli = render_ly::lyrics_magnification_milli();
+    let (slides, render_width) = {
+        let s = state.borrow();
+        (s.slides.clone(), s.render_width)
+    };
+    let missing: Vec<_> = slides.iter().filter(|sl| needs_render(sl)).collect();
+    if !missing.is_empty() && !render_ly::lilypond_available() {
+        show_message(parent, gtk::MessageType::Error, "LilyPond is needed to render the songs before exporting.");
+        return;
+    }
+    for sl in missing {
+        start_render(state, sl.song_dir.clone(), sl.current_verse, sl.part, mag_milli);
+    }
+
+    let progress = gtk::MessageDialog::new(
+        Some(parent),
+        gtk::DialogFlags::MODAL,
+        gtk::MessageType::Info,
+        gtk::ButtonsType::None,
+        "Exporting to PowerPoint...",
+    );
+    progress.show();
+
+    let parent = parent.clone();
+    let state = state.clone();
+    let mut result_rx: Option<std::sync::mpsc::Receiver<Result<usize, String>>> = None;
+    glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
+        let finish = |outcome: Result<usize, String>| {
+            progress.close();
+            match outcome {
+                Ok(n) => show_message(&parent, gtk::MessageType::Info, &format!("Exported {n} slides to {}", path.display())),
+                Err(e) => show_message(&parent, gtk::MessageType::Error, &format!("Export failed: {e}")),
+            }
+            glib::ControlFlow::Break
+        };
+
+        if let Some(rx) = &result_rx {
+            return match rx.try_recv() {
+                Ok(outcome) => finish(outcome),
+                Err(std::sync::mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
+                Err(_) => finish(Err("the export stopped unexpectedly".into())),
+            };
+        }
+
+        {
+            let s = state.borrow();
+            for sl in &slides {
+                if let Some(err) = s.render_errors.get(&(sl.song_dir.clone(), sl.current_verse, sl.part, mag_milli)) {
+                    return finish(Err(format!("{} verse {} did not render: {err}", sl.title, sl.current_verse)));
+                }
+            }
+        }
+        if slides.iter().any(needs_render) {
+            return glib::ControlFlow::Continue;
+        }
+
+        let (tx, rx) = std::sync::mpsc::channel();
+        let slides = slides.clone();
+        let path = path.clone();
+        let template = template.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(write_pptx(&slides, render_width, &path, template.as_deref()));
+        });
+        result_rx = Some(rx);
+        glib::ControlFlow::Continue
+    });
+}
+
+fn write_pptx(
+    slides: &[crate::model::Slide],
+    render_width: u32,
+    path: &std::path::Path,
+    template: Option<&std::path::Path>,
+) -> Result<usize, String> {
+    let deck = match template {
+        Some(t) => crate::pptx::Template::open(t)
+            .map_err(|e| format!("could not use the template {}: {e}", t.display()))?,
+        None => crate::pptx::Template::plain(),
+    };
+    let pptx_slides = slides
+        .iter()
+        .map(|sl| {
+            crate::rendering::pptx_slide(sl, render_width, &deck)
+                .ok_or_else(|| format!("could not load {} verse {}", sl.title, sl.current_verse))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let count = pptx_slides.len();
+    deck.write(path, pptx_slides)?;
+    Ok(count)
+}
+
+fn template_display_name(template: Option<&std::path::Path>) -> String {
+    template
+        .and_then(|t| t.file_name())
+        .map_or("None (plain white slides)".into(), |n| n.to_string_lossy().into_owned())
+}
+
+fn template_row(dialog: &gtk::Dialog) -> gtk::Box {
+    let name = gtk::Label::new(Some(&template_display_name(crate::preferences::load().pptx_template.as_deref())));
+    name.set_xalign(0.0);
+    name.set_hexpand(true);
+    name.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+    let choose = gtk::Button::with_label("Choose…");
+    let none = gtk::Button::with_label("None");
+
+    {
+        let name = name.clone();
+        none.connect_clicked(move |_| {
+            crate::preferences::update(|p| p.pptx_template = None);
+            name.set_text(&template_display_name(None));
+        });
+    }
+    {
+        let name = name.clone();
+        let dialog = dialog.clone();
+        choose.connect_clicked(move |_| {
+            let chooser = gtk::FileChooserNative::new(
+                Some("Choose a PowerPoint template"),
+                Some(&dialog),
+                gtk::FileChooserAction::Open,
+                Some("Choose"),
+                Some("Cancel"),
+            );
+            let filter = gtk::FileFilter::new();
+            filter.set_name(Some("PowerPoint templates and presentations"));
+            filter.add_pattern("*.potx");
+            filter.add_pattern("*.pptx");
+            chooser.add_filter(&filter);
+
+            let name = name.clone();
+            let dialog = dialog.clone();
+            let keep_alive = chooser.clone();
+            chooser.connect_response(move |dlg, resp| {
+                let path = dlg.file().and_then(|f| f.path());
+                keep_alive.destroy();
+                let (gtk::ResponseType::Accept, Some(path)) = (resp, path) else {
+                    return;
+                };
+                if let Err(e) = crate::pptx::Template::open(&path) {
+                    show_message(&dialog, gtk::MessageType::Error, &format!("{} cannot be used as a template: {e}", path.display()));
+                    return;
+                }
+                name.set_text(&template_display_name(Some(&path)));
+                crate::preferences::update(|p| p.pptx_template = Some(path));
+            });
+            chooser.show();
+        });
+    }
+
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    row.append(&name);
+    row.append(&choose);
+    row.append(&none);
+    row
+}
+
 fn redraw_with_license(state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets, ccli: Option<String>) {
     crate::rendering::set_ccli_license(ccli);
     state.borrow_mut().texture_cache.clear();
     refresh_display(state, widgets);
 }
 
-fn show_settings(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets) {
+fn icon_button(svg: &'static str, tooltip: &str) -> gtk::Button {
+    let icon = gtk::Image::new();
+    icon.set_pixel_size(16);
+    // The icon takes the button's text colour, which is only known once the widget is styled.
+    icon.connect_realize(move |image| {
+        let color = image.style_context().color();
+        let size = 16 * image.scale_factor().max(1) as u32;
+        image.set_paintable(crate::rendering::icon_texture(svg, &color, size).as_ref());
+    });
+    let button = gtk::Button::new();
+    button.set_child(Some(&icon));
+    button.set_tooltip_text(Some(tooltip));
+    button
+}
+
+fn export_button() -> gtk::Button {
+    let button = icon_button(include_str!("../assets/presentation-symbolic.svg"), "Export to PowerPoint");
+    button.set_visible(crate::preferences::load().allow_pptx_export);
+    button
+}
+
+fn show_settings(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets, export_btn: &gtk::Button) {
     let dialog = gtk::Dialog::with_buttons(
         Some("Settings"),
         Some(parent),
@@ -567,6 +793,30 @@ fn show_settings(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>,
     grid.attach(&license_label, 0, 1, 1, 1);
     grid.attach(&license_entry, 1, 1, 1, 1);
 
+
+    let allow_export = gtk::CheckButton::with_label("Allow PowerPoint export");
+    allow_export.set_active(export_btn.is_visible());
+    grid.attach(&allow_export, 0, 2, 2, 1);
+
+    let template_label = gtk::Label::new(Some("PowerPoint template"));
+    template_label.set_halign(gtk::Align::Start);
+    let template = template_row(&dialog);
+    for w in [template_label.upcast_ref::<gtk::Widget>(), template.upcast_ref()] {
+        w.set_sensitive(allow_export.is_active());
+    }
+    grid.attach(&template_label, 0, 3, 1, 1);
+    grid.attach(&template, 1, 3, 1, 1);
+
+    {
+        let export_btn = export_btn.clone();
+        allow_export.connect_toggled(move |check| {
+            let allowed = check.is_active();
+            crate::preferences::update(|p| p.allow_pptx_export = allowed);
+            export_btn.set_visible(allowed);
+            template_label.set_sensitive(allowed);
+            template.set_sensitive(allowed);
+        });
+    }
 
     dialog.content_area().append(&grid);
 
@@ -845,7 +1095,8 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
 	let remove_btn = gtk::Button::with_label("Remove song");
     let clear_btn = gtk::Button::with_label("Clear liturgy");
     let edit_btn = gtk::ToggleButton::with_label("Edit");
-    let settings_btn = gtk::Button::with_label("Settings");
+    let settings_btn = icon_button(include_str!("../assets/gear-symbolic.svg"), "Settings");
+    let export_btn = export_button();
 
     let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     spacer.set_hexpand(true);
@@ -858,6 +1109,7 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
         spacer.upcast_ref(),
 		remove_btn.upcast_ref(),
         clear_btn.upcast_ref(),
+        export_btn.upcast_ref(),
         edit_btn.upcast_ref(),
         settings_btn.upcast_ref(),
     ] {
@@ -1125,6 +1377,10 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
         refresh_liturgy(&state.borrow(), &liturgy_label);
     });
 
+    connect!(export_btn, connect_clicked, [state, window], move |_| {
+        choose_pptx_path(&window, &state);
+    });
+
     // Edit toggle
     connect!(edit_btn, connect_toggled, [state, editor_panel, editor, hpaned], move |btn| {
         let active = btn.is_active();
@@ -1202,8 +1458,8 @@ Put <tt>(</tt> after the first note and <tt>)</tt> after the last note:
         refresh_display(&state, &widgets);
     });
 
-    connect!(settings_btn, connect_clicked, [window, state, widgets], move |_| {
-        show_settings(&window, &state, &widgets);
+    connect!(settings_btn, connect_clicked, [window, state, widgets, export_btn], move |_| {
+        show_settings(&window, &state, &widgets, &export_btn);
     });
 
     // All button — check all and add immediately
