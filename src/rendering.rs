@@ -93,18 +93,12 @@ fn credit_lines(credit: &render_ly::Credit) -> Vec<String> {
         format!("\u{201C}{},\u{201D} by {}", credit.title, credit.authors)
     };
     let l = licenses();
-    let license: Vec<String> = [
-        l.ccli.map(|n| format!("CCLI # {n}")),
-        l.streaming.map(|n| format!("Streaming License # {n}")),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    let mut lines = vec![title, credit.copyright.clone()];
-    if !license.is_empty() {
-        lines.push(license.join(", "));
-    }
-    lines
+    let ccli = l.ccli.map_or("CCLI # not set".to_string(), |n| format!("CCLI # {n}"));
+    let license = match l.streaming {
+        Some(n) => format!("{ccli}, Streaming License # {n}"),
+        None => ccli,
+    };
+    vec![title, credit.copyright.clone(), license]
 }
 
 pub type Pixmap = resvg::tiny_skia::Pixmap;
@@ -356,3 +350,27 @@ pub fn save_current_png(texture: &gdk::Texture) {
     }
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn credit() -> render_ly::Credit {
+        render_ly::Credit {
+            title: "How Long Will You Forget Me".into(),
+            authors: "Christopher Idle".into(),
+            copyright: "© 1990 Jubilate Hymns Ltd.".into(),
+        }
+    }
+
+    #[test]
+    fn credit_lines_follow_the_scbp_format_and_flag_a_missing_licence() {
+        set_licenses(Licenses { ccli: Some("12345678".into()), streaming: None });
+        assert_eq!(
+            credit_lines(&credit()),
+            ["\u{201C}How Long Will You Forget Me,\u{201D} by Christopher Idle", "© 1990 Jubilate Hymns Ltd.", "CCLI # 12345678"]
+        );
+        set_licenses(Licenses { ccli: None, streaming: None });
+        assert_eq!(credit_lines(&credit())[2], "CCLI # not set");
+    }
+}
