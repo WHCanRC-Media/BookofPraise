@@ -243,19 +243,31 @@ fn scan_verses(dir: &Path) -> Vec<u32> {
     verses.into_iter().collect()
 }
 
-/// Hymns that require usage tracking (e.g. for copyright/licensing reporting).
-const TRACKED_HYMNS: &[u32] = &[38, 50, 66, 79];
-
-/// Record usage of a tracked hymn to a log file. Each entry is recorded once
-/// per day. The file path is taken from the `HYMN_USAGE_TXT` environment
-/// variable, defaulting to `~/Desktop/HymnUsage.txt`.
+/// Record usage of a tracked Psalm or Hymn to a log file. Each entry is
+/// recorded once per day. The file path is taken from the `HYMN_USAGE_TXT`
+/// environment variable, defaulting to `<data_dir>/HymnUsage.txt`.
+/// Comment out match brances that are unused to prevent issues.
 fn record_hymn_usage(song_type: SongType, num: SongNum) {
-    // The tracked list is the book's original numbering, so only a plain
-    // number can be on it — an Augment hymn such as A1 never matches.
-    let Some(num) = num.as_plain() else { return };
-    if song_type != SongType::Hymn || !TRACKED_HYMNS.contains(&num) {
+    let is_tracked = match (song_type, num.prefix, num.suffix) {
+        // 1. Standard Psalms (e.g., Psalm 13)
+        // (SongType::Psalm, None, None) => matches!(num.num, 13),
+		
+        // 2. Standard Hymns (e.g., Hymn 38)
+        (SongType::Hymn, None, None) => matches!(num.num, 38 | 50 | 79),
+
+        // 3. Alternate Psalms with suffix (e.g., Psalm 13A)
+        (SongType::Psalm, None, Some(_)) => matches!(num.num, 13),
+
+        // 4. Alternate Hymns with prefix (e.g., Hymn A13)
+        (SongType::Hymn, Some(_), None) => matches!(num.num, 5 | 13 | 14 | 15 | 17 | 25 | 30 | 31),
+
+        _ => false,
+    };
+
+    if !is_tracked {
         return;
     }
+
     let path = std::env::var("HYMN_USAGE_TXT")
         .map(PathBuf::from)
         .unwrap_or_else(|_| {
@@ -264,14 +276,31 @@ fn record_hymn_usage(song_type: SongType, num: SongNum) {
             dir.join("HymnUsage.txt")
         });
     let path = path.to_string_lossy().to_string();
+
     // Format date as Mon-DD-YYYY to match the legacy web app format
     let now = std::time::SystemTime::now();
-    let secs = now.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
-    // Simple date calculation: days since epoch
+    let secs = now
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
     let days = secs / 86400;
     let (year, month, day) = epoch_days_to_date(days);
-    let months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-    let entry = format!("{}-{:02}-{} H{num}", months[month as usize - 1], day, year);
+    let months = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let type_code = match song_type {
+        SongType::Psalm => 'P',
+        SongType::Hymn => 'H',
+    };
+    let entry = format!(
+        "{}-{:02}-{} {}{}",
+        months[month as usize - 1],
+        day,
+        year,
+        type_code,
+        num
+    );
+
     let contents = std::fs::read_to_string(&path).unwrap_or_default();
     if contents.lines().any(|line| line.trim() == entry) {
         return;
