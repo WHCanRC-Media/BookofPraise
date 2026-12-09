@@ -54,15 +54,15 @@ fn notice_font_size(render_width: u32) -> f32 {
 pub struct Annotations {
     pub tune: Option<String>,
     pub composer: Option<String>,
-    pub footer: Vec<String>,
+    pub footer: Option<String>,
 }
 
 impl Annotations {
     pub fn for_slide(slide: &Slide) -> Self {
         let meta = render_ly::read_song_meta(&slide.song_dir);
         let footer = match &meta.credit {
-            Some(credit) => credit_lines(credit),
-            None => license_notice().into_iter().collect(),
+            Some(credit) => Some(credit_line(credit)),
+            None => license_notice(),
         };
         Self { tune: meta.tune, composer: meta.composer, footer }
     }
@@ -77,16 +77,38 @@ impl Annotations {
     }
 
     fn bottom_pad(&self, render_width: u32) -> u32 {
-        if self.footer.is_empty() {
-            return 0;
+        match self.footer {
+            Some(_) => (notice_font_size(render_width) * 1.6) as u32,
+            None => 0,
         }
-        (notice_font_size(render_width) * (0.35 + FOOTER_LINE_HEIGHT * self.footer.len() as f32)) as u32
+    }
+
+    /// The footer's font size, reduced if needed so the line fits the slide width.
+    pub fn footer_font_size(&self, render_width: u32) -> f32 {
+        let size = notice_font_size(render_width);
+        let available = render_width as f32 - size * 1.2;
+        match self.footer.as_deref().and_then(|text| text_width(text, size)) {
+            Some(width) if width > available => size * available / width,
+            _ => size,
+        }
     }
 }
 
-const FOOTER_LINE_HEIGHT: f32 = 1.25;
+fn text_width(text: &str, font_size: f32) -> Option<f32> {
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="100000" height="{h}">
+          <text x="0" y="{font_size}" font-family="serif" font-size="{font_size}">{}</text>
+        </svg>"#,
+        xml_escape(text),
+        h = font_size * 2.0,
+    );
+    let mut opt = resvg::usvg::Options::default();
+    *opt.fontdb_mut() = FONTDB.clone();
+    let tree = resvg::usvg::Tree::from_data(svg.as_bytes(), &opt).ok()?;
+    Some(tree.root().abs_bounding_box().width())
+}
 
-fn credit_lines(credit: &render_ly::Credit) -> Vec<String> {
+fn credit_line(credit: &render_ly::Credit) -> String {
     let title = if credit.authors.is_empty() {
         format!("\u{201C}{}\u{201D}", credit.title)
     } else {
@@ -98,7 +120,7 @@ fn credit_lines(credit: &render_ly::Credit) -> Vec<String> {
         Some(n) => format!("{ccli}, Streaming License # {n}"),
         None => ccli,
     };
-    vec![title, credit.copyright.clone(), license]
+    format!("{title} \u{B7} {} \u{B7} {license}", credit.copyright)
 }
 
 pub type Pixmap = resvg::tiny_skia::Pixmap;
@@ -240,22 +262,18 @@ fn render_attribution(pixmap: &mut Pixmap, annotations: &Annotations, render_wid
     render_overlay(pixmap, &svg);
 }
 
-fn render_footer(pixmap: &mut Pixmap, lines: &[String], render_width: u32) {
-    let font_size = notice_font_size(render_width);
+fn render_footer(pixmap: &mut Pixmap, annotations: &Annotations, render_width: u32) {
+    let Some(text) = &annotations.footer else { return };
+    let font_size = annotations.footer_font_size(render_width);
     let (w, h) = (pixmap.width() as f32, pixmap.height() as f32);
-    let last = lines.len().saturating_sub(1);
-    let texts: String = lines
-        .iter()
-        .enumerate()
-        .map(|(i, line)| {
-            let y = h - font_size * 0.5 - (last - i) as f32 * font_size * FOOTER_LINE_HEIGHT;
-            format!(r#"<text x="{x}" y="{y}">{}</text>"#, xml_escape(line), x = w - font_size * 0.6)
-        })
-        .collect();
     let svg = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
-          <g font-family="serif" font-size="{font_size}" text-anchor="end" fill="rgb(68,68,68)">{texts}</g>
-        </svg>"#
+          <text x="{x}" y="{y}" font-family="serif" font-size="{font_size}"
+                text-anchor="end" fill="rgb(68,68,68)">{text}</text>
+        </svg>"#,
+        x = w - notice_font_size(render_width) * 0.6,
+        y = h - notice_font_size(render_width) * 0.5,
+        text = xml_escape(text),
     );
     render_overlay(pixmap, &svg);
 }
@@ -295,7 +313,7 @@ pub fn load_slide_texture(slide: &Slide, render_width: u32) -> Option<gdk::Textu
     )?;
     render_title(&mut framed, slide, render_width);
     render_attribution(&mut framed, &annotations, render_width);
-    render_footer(&mut framed, &annotations.footer, render_width);
+    render_footer(&mut framed, &annotations, render_width);
 
     let (w, h) = (framed.width(), framed.height());
     let bytes = glib::Bytes::from(framed.data());
@@ -364,13 +382,22 @@ mod tests {
     }
 
     #[test]
-    fn credit_lines_follow_the_scbp_format_and_flag_a_missing_licence() {
+    fn credit_line_joins_the_scbp_parts_and_flags_a_missing_licence() {
         set_licenses(Licenses { ccli: Some("12345678".into()), streaming: None });
         assert_eq!(
-            credit_lines(&credit()),
-            ["\u{201C}How Long Will You Forget Me,\u{201D} by Christopher Idle", "© 1990 Jubilate Hymns Ltd.", "CCLI # 12345678"]
+            credit_line(&credit()),
+            "\u{201C}How Long Will You Forget Me,\u{201D} by Christopher Idle \u{B7} © 1990 Jubilate Hymns Ltd. \u{B7} CCLI # 12345678"
         );
         set_licenses(Licenses { ccli: None, streaming: None });
-        assert_eq!(credit_lines(&credit())[2], "CCLI # not set");
+        assert!(credit_line(&credit()).ends_with("CCLI # not set"));
+    }
+
+    #[test]
+    fn a_long_footer_shrinks_to_fit_the_slide() {
+        let footer = |text: &str| Annotations { tune: None, composer: None, footer: Some(text.into()) };
+        let full = notice_font_size(2400);
+        assert_eq!(footer("short").footer_font_size(2400), full);
+        assert!(footer(&"long credit text ".repeat(20)).footer_font_size(2400) < full);
     }
 }
+
