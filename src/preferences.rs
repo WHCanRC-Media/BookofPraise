@@ -7,6 +7,7 @@ pub struct Preferences {
     pub ccli_license: Option<String>,
     pub streaming_license: Option<String>,
     pub pptx_template: Option<PathBuf>,
+    pub allow_pptx_export: bool,
     pub lyrics_magnification: f64,
 }
 
@@ -16,6 +17,7 @@ impl Default for Preferences {
             ccli_license: None,
             streaming_license: None,
             pptx_template: None,
+            allow_pptx_export: false,
             lyrics_magnification: 1.0,
         }
     }

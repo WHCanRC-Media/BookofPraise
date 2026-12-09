@@ -90,7 +90,7 @@ The main area showing the current verse as sheet music. The title bar at the top
 Shows the list of songs you have added for the service (e.g., "Liturgy: Psalm 42 (1,2,3) | Hymn 1 (1,2)").
 
 *Navigation and toolbar* (bottom centre)::
-*Prev*/*Next* buttons with a slide counter (e.g., "3/12"), *Clear liturgy* to remove all songs, *Export to PPTX* to save the liturgy as a PowerPoint file, *Edit* to open the music editor, and a *Lyrics ×* control to adjust the lyric font-size magnification.
+*Prev*/*Next* buttons with a slide counter (e.g., "3/12"), *Clear liturgy* to remove all songs, the PowerPoint export button (a screen icon, shown when export is allowed in *Settings*), *Edit* to open the music editor, and a *Lyrics ×* control to adjust the lyric font-size magnification.
 
 *Song input* (bottom right)::
 Choose *Psalm* or *Hymn*, type a number, tick the verses you want, then click *Add*. Click *All* to select every verse and add it straight away.
@@ -143,7 +143,8 @@ Click *Clear liturgy* (bottom centre) to remove all songs and start over.
 
 === Exporting to PowerPoint
 
-Click *Export to PPTX* (bottom centre) and choose where to save the file.
+PowerPoint export is off until you tick *Allow PowerPoint export* in *Settings*; that shows the export button, a screen icon at the bottom centre.
+Click it and choose where to save the file.
 Each slide of the liturgy becomes one PowerPoint slide, laid out as it is on screen.
 Songs that have not been rendered yet are rendered first, which can take a little while.
 

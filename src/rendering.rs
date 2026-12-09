@@ -439,6 +439,30 @@ pub fn pptx_slide(slide: &Slide, render_width: u32, deck: &pptx::Template) -> Op
     })
 }
 
+/// Render a single-colour icon, drawn in black in `svg`, in `color` at `size` pixels square.
+pub fn icon_texture(svg: &str, color: &gdk::RGBA, size: u32) -> Option<gdk::Texture> {
+    let hex = format!(
+        "#{:02x}{:02x}{:02x}",
+        (color.red() * 255.0).round() as u8,
+        (color.green() * 255.0).round() as u8,
+        (color.blue() * 255.0).round() as u8,
+    );
+    let tree = resvg::usvg::Tree::from_str(&svg.replace("#000000", &hex), &resvg::usvg::Options::default()).ok()?;
+    let mut pixmap = rasterize(&tree, size, resvg::tiny_skia::Color::TRANSPARENT)?;
+    if color.alpha() < 1.0 {
+        for px in pixmap.pixels_mut() {
+            let a = |c: u8| (c as f32 * color.alpha()).round() as u8;
+            *px = resvg::tiny_skia::PremultipliedColorU8::from_rgba(a(px.red()), a(px.green()), a(px.blue()), a(px.alpha()))?;
+        }
+    }
+    let (w, h) = (pixmap.width(), pixmap.height());
+    let bytes = glib::Bytes::from(pixmap.data());
+    Some(
+        gdk::MemoryTexture::new(w as i32, h as i32, gdk::MemoryFormat::R8g8b8a8Premultiplied, &bytes, (w * 4) as usize)
+            .upcast(),
+    )
+}
+
 /// Return the path to the Current.png file in the cache directory.
 pub fn current_png_path() -> std::path::PathBuf {
     render_ly::cache_dir().join("Current.png")

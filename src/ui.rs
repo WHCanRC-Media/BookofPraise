@@ -737,7 +737,24 @@ fn redraw_with_licenses(state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets,
     refresh_display(state, widgets);
 }
 
-fn show_settings(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets) {
+fn export_button() -> gtk::Button {
+    let icon = gtk::Image::new();
+    icon.set_pixel_size(16);
+    // The icon takes the button's text colour, which is only known once the widget is styled.
+    icon.connect_realize(|image| {
+        let color = image.style_context().color();
+        let size = 16 * image.scale_factor().max(1) as u32;
+        let texture = crate::rendering::icon_texture(include_str!("../assets/presentation-symbolic.svg"), &color, size);
+        image.set_paintable(texture.as_ref());
+    });
+    let button = gtk::Button::new();
+    button.set_child(Some(&icon));
+    button.set_tooltip_text(Some("Export to PowerPoint"));
+    button.set_visible(crate::preferences::load().allow_pptx_export);
+    button
+}
+
+fn show_settings(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets, export_btn: &gtk::Button) {
     let dialog = gtk::Dialog::with_buttons(
         Some("Settings"),
         Some(parent),
@@ -783,10 +800,29 @@ fn show_settings(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>,
     grid.attach(&streaming_label, 0, 2, 1, 1);
     grid.attach(&streaming_entry, 1, 2, 1, 1);
 
+    let allow_export = gtk::CheckButton::with_label("Allow PowerPoint export");
+    allow_export.set_active(export_btn.is_visible());
+    grid.attach(&allow_export, 0, 3, 2, 1);
+
     let template_label = gtk::Label::new(Some("PowerPoint template"));
     template_label.set_halign(gtk::Align::Start);
-    grid.attach(&template_label, 0, 3, 1, 1);
-    grid.attach(&template_row(&dialog), 1, 3, 1, 1);
+    let template = template_row(&dialog);
+    for w in [template_label.upcast_ref::<gtk::Widget>(), template.upcast_ref()] {
+        w.set_sensitive(allow_export.is_active());
+    }
+    grid.attach(&template_label, 0, 4, 1, 1);
+    grid.attach(&template, 1, 4, 1, 1);
+
+    {
+        let export_btn = export_btn.clone();
+        allow_export.connect_toggled(move |check| {
+            let allowed = check.is_active();
+            crate::preferences::update(|p| p.allow_pptx_export = allowed);
+            export_btn.set_visible(allowed);
+            template_label.set_sensitive(allowed);
+            template.set_sensitive(allowed);
+        });
+    }
 
     dialog.content_area().append(&grid);
 
@@ -1087,7 +1123,7 @@ pub fn build_ui(app: &gtk::Application, cli: &crate::model::Cli) {
     let clear_btn = gtk::Button::with_label("Clear liturgy");
     let edit_btn = gtk::ToggleButton::with_label("Edit");
     let settings_btn = gtk::Button::with_label("Settings");
-    let export_btn = gtk::Button::with_label("Export to PPTX");
+    let export_btn = export_button();
 
     let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     spacer.set_hexpand(true);
@@ -1449,8 +1485,8 @@ Put <tt>(</tt> after the first note and <tt>)</tt> after the last note:
         refresh_display(&state, &widgets);
     });
 
-    connect!(settings_btn, connect_clicked, [window, state, widgets], move |_| {
-        show_settings(&window, &state, &widgets);
+    connect!(settings_btn, connect_clicked, [window, state, widgets, export_btn], move |_| {
+        show_settings(&window, &state, &widgets, &export_btn);
     });
 
     // All button — check all and add immediately
