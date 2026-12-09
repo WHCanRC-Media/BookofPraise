@@ -526,7 +526,7 @@ fn is_ccli_license(text: &str) -> bool {
     !text.is_empty() && text.chars().all(|c| c.is_ascii_digit())
 }
 
-fn show_message(parent: &gtk::ApplicationWindow, kind: gtk::MessageType, text: &str) {
+fn show_message(parent: &impl IsA<gtk::Window>, kind: gtk::MessageType, text: &str) {
     let dialog = gtk::MessageDialog::new(Some(parent), gtk::DialogFlags::MODAL, kind, gtk::ButtonsType::Ok, text);
     dialog.connect_response(|dlg, _| dlg.close());
     dialog.show();
@@ -563,13 +563,18 @@ fn choose_pptx_path(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState
             if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pptx")) {
                 path.as_mut_os_string().push(".pptx");
             }
-            export_pptx(&parent, &state, path);
+            export_pptx(&parent, &state, path, crate::preferences::load().pptx_template);
         }
     });
     chooser.show();
 }
 
-fn export_pptx(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>, path: std::path::PathBuf) {
+fn export_pptx(
+    parent: &gtk::ApplicationWindow,
+    state: &Rc<RefCell<AppState>>,
+    path: std::path::PathBuf,
+    template: Option<std::path::PathBuf>,
+) {
     let mag_milli = render_ly::lyrics_magnification_milli();
     let (slides, render_width) = {
         let s = state.borrow();
@@ -629,26 +634,102 @@ fn export_pptx(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>, p
         let (tx, rx) = std::sync::mpsc::channel();
         let slides = slides.clone();
         let path = path.clone();
+        let template = template.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(write_pptx(&slides, render_width, &path));
+            let _ = tx.send(write_pptx(&slides, render_width, &path, template.as_deref()));
         });
         result_rx = Some(rx);
         glib::ControlFlow::Continue
     });
 }
 
-fn write_pptx(slides: &[crate::model::Slide], render_width: u32, path: &std::path::Path) -> Result<usize, String> {
+fn write_pptx(
+    slides: &[crate::model::Slide],
+    render_width: u32,
+    path: &std::path::Path,
+    template: Option<&std::path::Path>,
+) -> Result<usize, String> {
+    let deck = match template {
+        Some(t) => crate::pptx::Template::open(t)
+            .map_err(|e| format!("could not use the template {}: {e}", t.display()))?,
+        None => crate::pptx::Template::plain(),
+    };
     let notice = crate::rendering::license_notice();
     let pptx_slides = slides
         .iter()
         .map(|sl| {
-            crate::rendering::pptx_slide(sl, render_width, notice.as_deref())
+            crate::rendering::pptx_slide(sl, render_width, notice.as_deref(), &deck)
                 .ok_or_else(|| format!("could not load {} verse {}", sl.title, sl.current_verse))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let title = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    crate::pptx::write(path, &title, &pptx_slides).map_err(|e| e.to_string())?;
-    Ok(pptx_slides.len())
+    let count = pptx_slides.len();
+    deck.write(path, pptx_slides)?;
+    Ok(count)
+}
+
+fn template_display_name(template: Option<&std::path::Path>) -> String {
+    template
+        .and_then(|t| t.file_name())
+        .map_or("None (plain white slides)".into(), |n| n.to_string_lossy().into_owned())
+}
+
+fn template_row(dialog: &gtk::Dialog) -> gtk::Box {
+    let name = gtk::Label::new(Some(&template_display_name(crate::preferences::load().pptx_template.as_deref())));
+    name.set_xalign(0.0);
+    name.set_hexpand(true);
+    name.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+    let choose = gtk::Button::with_label("Choose…");
+    let none = gtk::Button::with_label("None");
+
+    {
+        let name = name.clone();
+        none.connect_clicked(move |_| {
+            crate::preferences::update(|p| p.pptx_template = None);
+            name.set_text(&template_display_name(None));
+        });
+    }
+    {
+        let name = name.clone();
+        let dialog = dialog.clone();
+        choose.connect_clicked(move |_| {
+            let chooser = gtk::FileChooserNative::new(
+                Some("Choose a PowerPoint template"),
+                Some(&dialog),
+                gtk::FileChooserAction::Open,
+                Some("Choose"),
+                Some("Cancel"),
+            );
+            let filter = gtk::FileFilter::new();
+            filter.set_name(Some("PowerPoint templates and presentations"));
+            filter.add_pattern("*.potx");
+            filter.add_pattern("*.pptx");
+            chooser.add_filter(&filter);
+
+            let name = name.clone();
+            let dialog = dialog.clone();
+            let keep_alive = chooser.clone();
+            chooser.connect_response(move |dlg, resp| {
+                let path = dlg.file().and_then(|f| f.path());
+                keep_alive.destroy();
+                let (gtk::ResponseType::Accept, Some(path)) = (resp, path) else {
+                    return;
+                };
+                if let Err(e) = crate::pptx::Template::open(&path) {
+                    show_message(&dialog, gtk::MessageType::Error, &format!("{} cannot be used as a template: {e}", path.display()));
+                    return;
+                }
+                name.set_text(&template_display_name(Some(&path)));
+                crate::preferences::update(|p| p.pptx_template = Some(path));
+            });
+            chooser.show();
+        });
+    }
+
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    row.append(&name);
+    row.append(&choose);
+    row.append(&none);
+    row
 }
 
 fn redraw_with_licenses(state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets, licenses: crate::rendering::Licenses) {
@@ -702,6 +783,11 @@ fn show_settings(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>,
     streaming_entry.set_tooltip_text(Some("Leave empty to leave it off the slides"));
     grid.attach(&streaming_label, 0, 2, 1, 1);
     grid.attach(&streaming_entry, 1, 2, 1, 1);
+
+    let template_label = gtk::Label::new(Some("PowerPoint template"));
+    template_label.set_halign(gtk::Align::Start);
+    grid.attach(&template_label, 0, 3, 1, 1);
+    grid.attach(&template_row(&dialog), 1, 3, 1, 1);
 
     dialog.content_area().append(&grid);
 

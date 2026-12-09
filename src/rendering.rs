@@ -85,7 +85,7 @@ fn load_svg_tree(path: &Path) -> Option<resvg::usvg::Tree> {
 }
 
 /// Rasterize an SVG tree, scaling to `render_width` pixels while preserving aspect ratio.
-fn rasterize(tree: &resvg::usvg::Tree, render_width: u32) -> Option<Pixmap> {
+fn rasterize(tree: &resvg::usvg::Tree, render_width: u32, background: resvg::tiny_skia::Color) -> Option<Pixmap> {
     let size = tree.size();
     if size.width() == 0.0 || size.height() == 0.0 {
         return None;
@@ -94,7 +94,7 @@ fn rasterize(tree: &resvg::usvg::Tree, render_width: u32) -> Option<Pixmap> {
     let w = (size.width() * scale) as u32;
     let h = (size.height() * scale) as u32;
     let mut pm = Pixmap::new(w, h)?;
-    pm.fill(resvg::tiny_skia::Color::WHITE);
+    pm.fill(background);
     resvg::render(
         tree,
         resvg::tiny_skia::Transform::from_scale(scale, scale),
@@ -104,7 +104,7 @@ fn rasterize(tree: &resvg::usvg::Tree, render_width: u32) -> Option<Pixmap> {
 }
 
 pub fn load_svg_pixmap(path: &Path, render_width: u32) -> Option<Pixmap> {
-    rasterize(&load_svg_tree(path)?, render_width)
+    rasterize(&load_svg_tree(path)?, render_width, resvg::tiny_skia::Color::WHITE)
 }
 
 /// Inclusive pixel bounds of the non-white content, plus a small margin.
@@ -145,9 +145,8 @@ impl ContentBounds {
     }
 }
 
-/// Where content of `cw`×`ch` pixels lands in the 16:9 frame: `(x, y, width, height, scale)`.
-fn fit_in_frame(cw: usize, ch: usize, render_width: u32, reserve_notice: bool) -> (usize, usize, usize, usize, f32) {
-    let output_h = render_width * 9 / 16;
+/// Where content of `cw`×`ch` pixels lands in the frame: `(x, y, width, height, scale)`.
+fn fit_in_frame(cw: usize, ch: usize, render_width: u32, output_h: u32, reserve_notice: bool) -> (usize, usize, usize, usize, f32) {
     let title_pad = render_width / 30;
     let frame_margin = 2_usize;
     let avail_w = render_width as usize - frame_margin * 2;
@@ -168,7 +167,7 @@ pub fn crop_and_frame(src: &Pixmap, render_width: u32, reserve_notice: bool) -> 
     let px = src.pixels();
     let bounds = ContentBounds::of(src);
     let (cw, ch) = (bounds.width(), bounds.height());
-    let (x_off, y_off, sw, sh, scale) = fit_in_frame(cw, ch, render_width, reserve_notice);
+    let (x_off, y_off, sw, sh, scale) = fit_in_frame(cw, ch, render_width, output_h, reserve_notice);
 
     let mut out = Pixmap::new(output_w, output_h)?;
     out.fill(resvg::tiny_skia::Color::WHITE);
@@ -277,7 +276,7 @@ pub fn load_slide_texture(slide: &Slide, render_width: u32) -> Option<gdk::Textu
     )
 }
 
-fn outlined_svg(tree: &resvg::usvg::Tree) -> String {
+fn outlined_svg(tree: &resvg::usvg::Tree, color: &str) -> String {
     let opt = resvg::usvg::WriteOptions {
         indent: resvg::usvg::Indent::None,
         attributes_indent: resvg::usvg::Indent::None,
@@ -285,46 +284,49 @@ fn outlined_svg(tree: &resvg::usvg::Tree) -> String {
     };
     let size = tree.size();
     // Office scales an SVG by its viewBox, which usvg does not write.
-    tree.to_string(&opt).replacen(
-        "<svg ",
-        &format!(r#"<svg viewBox="0 0 {} {}" "#, size.width(), size.height()),
-        1,
-    )
+    tree.to_string(&opt)
+        .replacen(
+            "<svg ",
+            &format!(r#"<svg viewBox="0 0 {} {}" "#, size.width(), size.height()),
+            1,
+        )
+        .replace("#000000", &format!("#{color}"))
 }
 
-/// Lay out a slide for PowerPoint exactly as `load_slide_texture` frames it on screen,
-/// keeping the music as vector SVG with the lyrics outlined so no font is needed.
-pub fn pptx_slide(slide: &Slide, render_width: u32, notice: Option<&str>) -> Option<pptx::Slide> {
+/// Lay out a slide for PowerPoint as `load_slide_texture` frames it on screen, keeping the
+/// music as vector SVG in the template's text colour with the lyrics outlined so no font is needed.
+pub fn pptx_slide(slide: &Slide, render_width: u32, notice: Option<&str>, deck: &pptx::Template) -> Option<pptx::Slide> {
     let svg_path = render_ly::svg_path_for_verse(&slide.song_dir, slide.current_verse, slide.part)?;
     let tree = load_svg_tree(&svg_path)?;
-    let raw = rasterize(&tree, render_width)?;
+    let raw = rasterize(&tree, render_width, resvg::tiny_skia::Color::WHITE)?;
     let bounds = ContentBounds::of(&raw);
+    let frame_h = (render_width as i64 * deck.height / deck.width) as u32;
     let (x_off, y_off, sw, sh, _) =
-        fit_in_frame(bounds.width(), bounds.height(), render_width, notice.is_some());
+        fit_in_frame(bounds.width(), bounds.height(), render_width, frame_h, notice.is_some());
 
-    let emu = |px: f32| (px * pptx::SLIDE_W as f32 / render_width as f32).round() as i64;
-    let pt = |px: f32| px * 960.0 / render_width as f32;
+    let emu = |px: f32| (px * deck.width as f32 / render_width as f32).round() as i64;
+    let pt = |px: f32| emu(px) as f32 / 12_700.0;
     let (raw_w, raw_h) = (raw.width() as f32, raw.height() as f32);
 
     let title_size = title_font_size(render_width);
-    let mut title_runs = vec![(format!("{}: ", slide.title), "000000")];
+    let mut title_runs = vec![(format!("{}: ", slide.title), 100)];
     title_runs.extend(slide.all_verses.iter().map(|&v| {
-        (format!("{v} "), if v == slide.current_verse { "000000" } else { "808080" })
+        (format!("{v} "), if v == slide.current_verse { 100 } else { 50 })
     }));
     let mut texts = vec![pptx::TextBox {
-        rect: pptx::Rect { x: 0, y: emu(title_size * 0.3), w: pptx::SLIDE_W, h: emu(title_size * 1.5) },
+        rect: pptx::Rect { x: 0, y: emu(title_size * 0.3), w: deck.width, h: emu(title_size * 1.5) },
         size_pt: pt(title_size),
         align: pptx::Align::Center,
         runs: title_runs,
     }];
     if let Some(notice) = notice {
         let size = notice_font_size(render_width);
-        let bottom = emu(render_width as f32 * 9.0 / 16.0 - size * 0.25);
+        let bottom = emu(frame_h as f32 - size * 0.25);
         texts.push(pptx::TextBox {
-            rect: pptx::Rect { x: 0, y: bottom - emu(size * 1.3), w: pptx::SLIDE_W - emu(size * 0.6), h: emu(size * 1.3) },
+            rect: pptx::Rect { x: 0, y: bottom - emu(size * 1.3), w: deck.width - emu(size * 0.6), h: emu(size * 1.3) },
             size_pt: pt(size),
             align: pptx::Align::Right,
-            runs: vec![(notice.to_string(), "444444")],
+            runs: vec![(notice.to_string(), 75)],
         });
     }
 
@@ -333,10 +335,12 @@ pub fn pptx_slide(slide: &Slide, render_width: u32, notice: Option<&str>) -> Opt
     } else {
         String::new()
     };
-    let fallback = rasterize(&tree, render_width / 2)?;
+    let svg = outlined_svg(&tree, &deck.text_color);
+    let recoloured = resvg::usvg::Tree::from_str(&svg, &resvg::usvg::Options::default()).ok()?;
+    let fallback = rasterize(&recoloured, render_width / 2, resvg::tiny_skia::Color::TRANSPARENT)?;
     Some(pptx::Slide {
         name: format!("{} verse {}{part}", slide.title, slide.current_verse),
-        svg: outlined_svg(&tree),
+        svg,
         png: fallback.encode_png().ok()?,
         crop: pptx::Crop {
             left: bounds.left as f32 / raw_w,
@@ -393,3 +397,4 @@ pub fn save_current_png(texture: &gdk::Texture) {
         let _ = tx.send(texture.clone());
     }
 }
+

@@ -150,6 +150,10 @@ Songs that have not been rendered yet are rendered first, which can take a littl
 The music is stored as a vector image, so it stays sharp at any projector resolution, and the lyrics are drawn as outlines, so the file looks the same on a computer without the FreeSerif font.
 The song title and the licence notice are ordinary text boxes that you can edit in PowerPoint.
 
+To use your own design, open *Settings* and choose a *PowerPoint template* (a `.potx` or `.pptx` file); click *None* to go back to plain white slides.
+The export keeps the template's background, fonts and slide size, and leaves out any slides already in it.
+The music, title and licence notice are drawn in the template's text colour, so they stay readable on a dark background.
+
 == Collaborative Proofreading
 
 The music was converted from scanned sheet music and may contain errors. The application includes a built-in workflow for multiple people to proofread and correct the songs together:

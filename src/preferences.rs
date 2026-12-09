@@ -6,6 +6,7 @@ use std::path::PathBuf;
 pub struct Preferences {
     pub ccli_license: Option<String>,
     pub streaming_license: Option<String>,
+    pub pptx_template: Option<PathBuf>,
     pub lyrics_magnification: f64,
 }
 
@@ -14,6 +15,7 @@ impl Default for Preferences {
         Self {
             ccli_license: None,
             streaming_license: None,
+            pptx_template: None,
             lyrics_magnification: 1.0,
         }
     }
@@ -39,4 +41,12 @@ pub fn save(prefs: &Preferences) -> std::io::Result<()> {
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
     let yaml = yaml.strip_prefix("---\n").unwrap_or(&yaml).to_string();
     std::fs::write(&p, yaml)
+}
+
+pub fn update(change: impl FnOnce(&mut Preferences)) {
+    let mut prefs = load();
+    change(&mut prefs);
+    if let Err(e) = save(&prefs) {
+        eprintln!("Failed to save preferences: {e}");
+    }
 }
