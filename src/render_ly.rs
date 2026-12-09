@@ -151,6 +151,15 @@ impl SplitStyle {
 
 }
 
+/// The copyright information CCLI requires to be shown for a song.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Credit {
+    pub title: String,
+    #[serde(default)]
+    pub authors: String,
+    pub copyright: String,
+}
+
 /// Song metadata stored in `song.yaml`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SongMeta {
@@ -158,6 +167,8 @@ pub struct SongMeta {
     pub composer: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tune: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credit: Option<Credit>,
     #[serde(default)]
     pub split_style: SplitStyle,
     /// Keys this version does not use, kept so saving from the editor does not drop them.
@@ -170,6 +181,7 @@ impl Default for SongMeta {
         SongMeta {
             composer: None,
             tune: None,
+            credit: None,
             split_style: SplitStyle::Default,
             other: Default::default(),
         }
