@@ -25,15 +25,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
 
-      - name: Diag BOP_PAT
-        run: echo "BOP_PAT_LEN=${#BOP_PAT}"
+      - name: Check GitHub App secrets
+        run: test -n "$BOP_APP_ID" && test -n "$BOP_APP_PRIVATE_KEY"
         env:
-          BOP_PAT: ${{ secrets.BOP_PAT }}
+          BOP_APP_ID: ${{ secrets.BOP_APP_ID }}
+          BOP_APP_PRIVATE_KEY: ${{ secrets.BOP_APP_PRIVATE_KEY }}
 
       - name: Build
         run: cargo build --release --features auto-update
         env:
-          BOP_PAT: ${{ secrets.BOP_PAT }}
+          BOP_APP_ID: ${{ secrets.BOP_APP_ID }}
+          BOP_APP_PRIVATE_KEY: ${{ secrets.BOP_APP_PRIVATE_KEY }}
 
       - name: Assemble distribution
         run: |
@@ -71,15 +73,17 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Diag BOP_PAT
-        run: echo "BOP_PAT_LEN=${#BOP_PAT}"
+      - name: Check GitHub App secrets
+        run: test -n "$BOP_APP_ID" && test -n "$BOP_APP_PRIVATE_KEY"
         env:
-          BOP_PAT: ${{ secrets.BOP_PAT }}
+          BOP_APP_ID: ${{ secrets.BOP_APP_ID }}
+          BOP_APP_PRIVATE_KEY: ${{ secrets.BOP_APP_PRIVATE_KEY }}
 
       - name: Build
         run: cargo build --release --features auto-update
         env:
-          BOP_PAT: ${{ secrets.BOP_PAT }}
+          BOP_APP_ID: ${{ secrets.BOP_APP_ID }}
+          BOP_APP_PRIVATE_KEY: ${{ secrets.BOP_APP_PRIVATE_KEY }}
 
       - name: Assemble distribution
         run: |

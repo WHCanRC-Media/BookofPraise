@@ -9,9 +9,13 @@ use lettre::{Message, SmtpTransport, Transport};
 
 pub const GITHUB_REPO: &str = "WHCanRC-Media/BookofPraise";
 #[cfg(feature = "auto-update")]
-pub const GITHUB_PAT: &str = env!("BOP_PAT");
+const APP_ID: &str = env!("BOP_APP_ID");
+#[cfg(feature = "auto-update")]
+const APP_PRIVATE_KEY: &str = env!("BOP_APP_PRIVATE_KEY");
 #[cfg(not(feature = "auto-update"))]
-pub const GITHUB_PAT: &str = "";
+const APP_ID: &str = "";
+#[cfg(not(feature = "auto-update"))]
+const APP_PRIVATE_KEY: &str = "";
 const VERSION_FILE: &str = "lilypond_version.txt";
 
 /// Root directory for update operations (version file + extracted content).
@@ -42,7 +46,6 @@ struct ReleaseInfo {
 pub fn check_for_update() -> Result<Option<(String, String)>, String> {
     let url = format!("https://api.github.com/repos/{GITHUB_REPO}/releases/latest");
     let resp = ureq::get(&url)
-        .set("Authorization", &format!("Bearer {GITHUB_PAT}"))
         .set("Accept", "application/vnd.github+json")
         .set("User-Agent", "bop-rustapp")
         .call()
@@ -62,7 +65,6 @@ pub fn check_for_update() -> Result<Option<(String, String)>, String> {
 /// `lilypond/` and `lyrics/` directories, replacing the local copies.
 pub fn download_and_extract(zipball_url: &str, tag: &str) -> Result<(), String> {
     let resp = ureq::get(zipball_url)
-        .set("Authorization", &format!("Bearer {GITHUB_PAT}"))
         .set("Accept", "application/vnd.github+json")
         .set("User-Agent", "bop-rustapp")
         .call()
@@ -118,10 +120,58 @@ pub fn download_and_extract(zipball_url: &str, tag: &str) -> Result<(), String> 
 
 // ── GitHub API helpers ───────────────────────────────────────────────
 
-fn github_api_get(endpoint: &str) -> Result<serde_json::Value, String> {
+pub fn can_share_edits() -> bool {
+    !APP_ID.is_empty() && !APP_PRIVATE_KEY.is_empty()
+}
+
+fn app_jwt(app_id: &str, private_key_pem: &str) -> Result<String, String> {
+    #[derive(serde::Serialize)]
+    struct Claims {
+        iat: u64,
+        exp: u64,
+        iss: u64,
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| format!("System clock error: {e}"))?
+        .as_secs();
+    let claims = Claims {
+        // GitHub recommends backdating to allow for clock drift; tokens may live at most 10 minutes.
+        iat: now - 60,
+        exp: now + 9 * 60,
+        iss: app_id.trim().parse().map_err(|_| "Invalid GitHub App ID".to_string())?,
+    };
+    let key = jsonwebtoken::EncodingKey::from_rsa_pem(private_key_pem.as_bytes())
+        .map_err(|e| format!("Invalid GitHub App private key: {e}"))?;
+    jsonwebtoken::encode(&jsonwebtoken::Header::new(jsonwebtoken::Algorithm::RS256), &claims, &key)
+        .map_err(|e| format!("Failed to sign GitHub App token: {e}"))
+}
+
+/// Exchange the GitHub App's credentials for a one-hour token limited to this
+/// repository's contents and pull requests.
+fn installation_token(app_id: &str, private_key_pem: &str) -> Result<String, String> {
+    let jwt = app_jwt(app_id, private_key_pem)?;
+    let installation = github_api_get(&jwt, &format!("/repos/{GITHUB_REPO}/installation"))?;
+    let id = installation["id"].as_u64().ok_or("Missing GitHub App installation ID")?;
+    let repo_name = GITHUB_REPO.rsplit('/').next().unwrap_or(GITHUB_REPO);
+    let token_json = github_api_post(
+        &jwt,
+        &format!("/app/installations/{id}/access_tokens"),
+        &serde_json::json!({
+            "repositories": [repo_name],
+            "permissions": { "contents": "write", "pull_requests": "write" }
+        }),
+    )?;
+    token_json["token"]
+        .as_str()
+        .map(str::to_string)
+        .ok_or_else(|| "Missing installation token".to_string())
+}
+
+fn github_api_get(token: &str, endpoint: &str) -> Result<serde_json::Value, String> {
     let url = format!("https://api.github.com{endpoint}");
     let resp = ureq::get(&url)
-        .set("Authorization", &format!("Bearer {GITHUB_PAT}"))
+        .set("Authorization", &format!("Bearer {token}"))
         .set("Accept", "application/vnd.github+json")
         .set("User-Agent", "bop-rustapp")
         .call()
@@ -129,10 +179,10 @@ fn github_api_get(endpoint: &str) -> Result<serde_json::Value, String> {
     resp.into_json().map_err(|e| format!("JSON parse: {e}"))
 }
 
-fn github_api_post(endpoint: &str, body: &serde_json::Value) -> Result<serde_json::Value, String> {
+fn github_api_post(token: &str, endpoint: &str, body: &serde_json::Value) -> Result<serde_json::Value, String> {
     let url = format!("https://api.github.com{endpoint}");
     let resp = ureq::post(&url)
-        .set("Authorization", &format!("Bearer {GITHUB_PAT}"))
+        .set("Authorization", &format!("Bearer {token}"))
         .set("Accept", "application/vnd.github+json")
         .set("User-Agent", "bop-rustapp")
         .send_json(body)
@@ -228,18 +278,29 @@ pub fn create_pr_with_files(
     if files.is_empty() {
         return Err("No files to commit".into());
     }
+    let token = installation_token(APP_ID, APP_PRIVATE_KEY)?;
+    create_pr(&token, base_branch, new_branch, files, title, body)
+}
 
+fn create_pr(
+    token: &str,
+    base_branch: &str,
+    new_branch: &str,
+    files: &HashMap<String, String>,
+    title: &str,
+    body: &str,
+) -> Result<String, String> {
     let repo = GITHUB_REPO;
 
     // Step 1: Get base branch HEAD SHA
-    let ref_json = github_api_get(&format!("/repos/{repo}/git/ref/heads/{base_branch}"))?;
+    let ref_json = github_api_get(token, &format!("/repos/{repo}/git/ref/heads/{base_branch}"))?;
     let base_sha = ref_json["object"]["sha"]
         .as_str()
         .ok_or("Missing base ref SHA")?
         .to_string();
 
     // Step 2: Get base commit's tree SHA
-    let commit_json = github_api_get(&format!("/repos/{repo}/git/commits/{base_sha}"))?;
+    let commit_json = github_api_get(token, &format!("/repos/{repo}/git/commits/{base_sha}"))?;
     let base_tree_sha = commit_json["tree"]["sha"]
         .as_str()
         .ok_or("Missing base tree SHA")?
@@ -250,6 +311,7 @@ pub fn create_pr_with_files(
     let mut tree_entries = Vec::new();
     for (path, content) in files {
         let blob_json = github_api_post(
+            token,
             &format!("/repos/{repo}/git/blobs"),
             &serde_json::json!({
                 "content": b64.encode(content.as_bytes()),
@@ -270,6 +332,7 @@ pub fn create_pr_with_files(
 
     // Step 4: Create tree
     let tree_json = github_api_post(
+        token,
         &format!("/repos/{repo}/git/trees"),
         &serde_json::json!({
             "base_tree": base_tree_sha,
@@ -283,6 +346,7 @@ pub fn create_pr_with_files(
 
     // Step 5: Create commit
     let commit_json = github_api_post(
+        token,
         &format!("/repos/{repo}/git/commits"),
         &serde_json::json!({
             "message": title,
@@ -297,6 +361,7 @@ pub fn create_pr_with_files(
 
     // Step 6: Create branch reference
     github_api_post(
+        token,
         &format!("/repos/{repo}/git/refs"),
         &serde_json::json!({
             "ref": format!("refs/heads/{new_branch}"),
@@ -306,6 +371,7 @@ pub fn create_pr_with_files(
 
     // Step 7: Create Pull Request
     let pr_json = github_api_post(
+        token,
         &format!("/repos/{repo}/pulls"),
         &serde_json::json!({
             "title": title,
@@ -404,4 +470,21 @@ pub fn email_hymn_usage(to_address: &str) -> Result<(), String> {
     // Record that we sent for this year
     let _ = std::fs::write(usage_sent_marker(), current_year_str());
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Run with BOP_APP_ID and BOP_APP_PRIVATE_KEY_FILE set: `cargo test -- --ignored`.
+    #[test]
+    #[ignore]
+    fn github_app_issues_installation_token() {
+        let app_id = std::env::var("BOP_APP_ID").expect("BOP_APP_ID");
+        let key_file = std::env::var("BOP_APP_PRIVATE_KEY_FILE").expect("BOP_APP_PRIVATE_KEY_FILE");
+        let key = std::fs::read_to_string(key_file).expect("read private key");
+        let token = installation_token(&app_id, &key).expect("installation token");
+        let repo = github_api_get(&token, &format!("/repos/{GITHUB_REPO}")).expect("read repo");
+        assert_eq!(repo["full_name"], GITHUB_REPO);
+    }
 }

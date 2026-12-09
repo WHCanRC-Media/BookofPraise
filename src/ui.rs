@@ -1319,7 +1319,7 @@ Put <tt>(</tt> after the first note and <tt>)</tt> after the last note:
                 return glib::Propagation::Proceed;
             }
 
-            if crate::updater::GITHUB_PAT.is_empty() {
+            if !crate::updater::can_share_edits() {
                 let dialog = gtk::MessageDialog::new(
                     Some(win),
                     gtk::DialogFlags::MODAL,

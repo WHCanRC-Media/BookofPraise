@@ -136,15 +136,24 @@ The installer is written to `installer/output/`.
 
 The official releases are built with `--features auto-update`. With this
 feature the app downloads song updates from GitHub into its data directory
-instead of reading `./lilypond`. It needs a GitHub token in the `BOP_PAT`
-environment variable at compile time:
+instead of reading `./lilypond`, and can share song edits as pull requests.
+Pull requests are opened by the `book-of-praise-editor` GitHub App, whose ID
+and private key are baked in at compile time:
 
 ```sh
-BOP_PAT=<token> cargo build --release --features auto-update
+BOP_APP_ID=<app id> BOP_APP_PRIVATE_KEY="$(cat <key>.pem)" \
+  cargo build --release --features auto-update
 ```
 
 Local builds do not need this feature. CI builds both platforms in
-[`.github/workflows/build.yml`](.github/workflows/build.yml).
+[`.github/workflows/build.yml`](.github/workflows/build.yml), reading the
+`BOP_APP_ID` and `BOP_APP_PRIVATE_KEY` repository secrets.
+
+To check the app credentials without building a release:
+
+```sh
+BOP_APP_ID=<app id> BOP_APP_PRIVATE_KEY_FILE=<key>.pem cargo test -- --ignored
+```
 
 ## User guide
 
