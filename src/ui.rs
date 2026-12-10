@@ -13,7 +13,9 @@ use crate::model::{
 use crate::lyric_check;
 use crate::render_ly;
 use crate::rendering::{current_png_path, load_slide_texture, save_current_png, DEFAULT_RENDER_WIDTH};
-use crate::updater::{has_changes, check_for_update, collect_pr_files, create_pr_with_files, download_and_extract, generate_branch_name, should_report_hymn_usage, email_hymn_usage};
+use crate::updater::{has_changes, collect_pr_files, create_pr_with_files, generate_branch_name, should_report_hymn_usage, email_hymn_usage};
+use crate::app_update;
+use crate::manifest::Manifest;
 
 // GTK widgets are GObject handles, so `.clone()` just bumps a refcount.
 // Bundling them keeps `refresh_display` and signal-closure setup readable.
@@ -522,6 +524,238 @@ fn check_all(verse_box: &gtk::FlowBox) {
 
 /// Construct the main application window and wire up all widgets and signal handlers.
 /// This is the top-level UI entry point called once on application activation.
+/// Run `work` on a background thread and hand its result to `done` on the GTK main thread.
+fn run_in_background<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+    done: impl FnOnce(T) + 'static,
+) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(work());
+    });
+    let mut done = Some(done);
+    glib::timeout_add_local(std::time::Duration::from_millis(200), move || match rx.try_recv() {
+        Ok(result) => {
+            if let Some(done) = done.take() {
+                done(result);
+            }
+            glib::ControlFlow::Break
+        }
+        Err(std::sync::mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
+        Err(_) => glib::ControlFlow::Break,
+    });
+}
+
+fn update_prefs(change: impl FnOnce(&mut crate::preferences::Preferences)) {
+    let mut p = crate::preferences::load();
+    change(&mut p);
+    if let Err(e) = crate::preferences::save(&p) {
+        eprintln!("Failed to save preferences: {e}");
+    }
+}
+
+fn check_for_updates(window: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>, widgets: &DisplayWidgets) {
+    let window = window.clone();
+    let state = state.clone();
+    let widgets = widgets.clone();
+    run_in_background(crate::manifest::fetch_latest, move |result| {
+        let manifest = match result {
+            Ok(m) => Rc::new(m),
+            Err(e) => {
+                eprintln!("Update check failed: {e}");
+                return;
+            }
+        };
+        let then_songs: Rc<dyn Fn()> = {
+            let window = window.clone();
+            let manifest = manifest.clone();
+            Rc::new(move || offer_song_update(&window, &state, &widgets, &manifest))
+        };
+        offer_app_update(&window, &manifest, then_songs);
+    });
+}
+
+fn offer_app_update(window: &gtk::ApplicationWindow, manifest: &Rc<Manifest>, next: Rc<dyn Fn()>) {
+    let prefs = crate::preferences::load();
+    if !manifest.app_is_newer() || prefs.skipped_app_version.as_deref() == Some(manifest.app_version.as_str()) {
+        next();
+        return;
+    }
+
+    if !app_update::install_kind().can_self_update() {
+        let dialog = gtk::MessageDialog::new(
+            Some(window),
+            gtk::DialogFlags::MODAL,
+            gtk::MessageType::Info,
+            gtk::ButtonsType::None,
+            &format!(
+                "A new version of Book of Praise is available ({}).\nDownload it from the releases page.",
+                manifest.tag
+            ),
+        );
+        dialog.add_button("Skip this version", gtk::ResponseType::Reject);
+        dialog.add_button("Later", gtk::ResponseType::Close);
+        dialog.add_button("Open download page", gtk::ResponseType::Accept);
+        let window = window.clone();
+        let manifest = manifest.clone();
+        dialog.connect_response(move |dlg, resp| {
+            dlg.close();
+            match resp {
+                gtk::ResponseType::Accept => {
+                    gtk::show_uri(Some(&window), &app_update::release_page_url(&manifest), 0);
+                }
+                gtk::ResponseType::Reject => {
+                    update_prefs(|p| p.skipped_app_version = Some(manifest.app_version.clone()));
+                }
+                _ => {}
+            }
+            next();
+        });
+        dialog.show();
+        return;
+    }
+
+    let window = window.clone();
+    let manifest = manifest.clone();
+    let to_prepare = (*manifest).clone();
+    run_in_background(move || app_update::prepare(&to_prepare), move |result| {
+        let prepared = match result {
+            Ok(p) => p,
+            Err(e) => {
+                eprintln!("Preparing the app update failed: {e}");
+                next();
+                return;
+            }
+        };
+        if crate::preferences::load().auto_install_app_updates {
+            app_update::install_on_exit(prepared);
+            next();
+            return;
+        }
+        let notes = if manifest.notes.is_empty() { String::new() } else { format!("\n\n{}", manifest.notes) };
+        let dialog = gtk::MessageDialog::new(
+            Some(&window),
+            gtk::DialogFlags::MODAL,
+            gtk::MessageType::Question,
+            gtk::ButtonsType::None,
+            &format!("A new version of Book of Praise ({}) is ready to install.{notes}", manifest.tag),
+        );
+        dialog.add_button("Skip this version", gtk::ResponseType::Reject);
+        dialog.add_button("Install when I close", gtk::ResponseType::Close);
+        dialog.add_button("Install now", gtk::ResponseType::Accept);
+        dialog.set_default_response(gtk::ResponseType::Close);
+        let prepared = RefCell::new(Some(prepared));
+        let window = window.clone();
+        dialog.connect_response(move |dlg, resp| {
+            dlg.close();
+            match resp {
+                gtk::ResponseType::Accept | gtk::ResponseType::Close => {
+                    if let Some(p) = prepared.borrow_mut().take() {
+                        app_update::install_on_exit(p);
+                    }
+                    if resp == gtk::ResponseType::Accept {
+                        window.close();
+                        return;
+                    }
+                }
+                gtk::ResponseType::Reject => {
+                    update_prefs(|p| p.skipped_app_version = Some(manifest.app_version.clone()));
+                }
+                _ => {}
+            }
+            next();
+        });
+        dialog.show();
+    });
+}
+
+fn offer_song_update(
+    window: &gtk::ApplicationWindow,
+    state: &Rc<RefCell<AppState>>,
+    widgets: &DisplayWidgets,
+    manifest: &Rc<Manifest>,
+) {
+    if !crate::updater::songs_update_available(manifest) {
+        return;
+    }
+    let edited = crate::updater::locally_edited_songs();
+    let (text, keep, replace) = if edited.is_empty() {
+        (format!("New songs are available ({}).\nDownload and install them?", manifest.tag), "Not now", "Install")
+    } else {
+        (
+            format!(
+                "New songs are available ({}).\nInstalling them will replace your unshared edits to: {}.",
+                manifest.tag,
+                edited.join(", ")
+            ),
+            "Keep my edits",
+            "Replace my edits",
+        )
+    };
+    let dialog = gtk::MessageDialog::new(
+        Some(window),
+        gtk::DialogFlags::MODAL,
+        gtk::MessageType::Question,
+        gtk::ButtonsType::None,
+        &text,
+    );
+    dialog.add_button(keep, gtk::ResponseType::No);
+    dialog.add_button(replace, gtk::ResponseType::Yes);
+    dialog.set_default_response(if edited.is_empty() { gtk::ResponseType::Yes } else { gtk::ResponseType::No });
+
+    let window = window.clone();
+    let state = state.clone();
+    let widgets = widgets.clone();
+    let manifest = manifest.clone();
+    dialog.connect_response(move |dlg, resp| {
+        dlg.close();
+        if resp != gtk::ResponseType::Yes {
+            return;
+        }
+        let progress = gtk::MessageDialog::new(
+            Some(&window),
+            gtk::DialogFlags::MODAL,
+            gtk::MessageType::Info,
+            gtk::ButtonsType::None,
+            "Downloading songs...",
+        );
+        progress.show();
+        let to_install = (*manifest).clone();
+        let window = window.clone();
+        let state = state.clone();
+        let widgets = widgets.clone();
+        run_in_background(move || crate::updater::install_songs(&to_install), move |result| {
+            progress.close();
+            match result {
+                Ok(()) => {
+                    {
+                        let mut s = state.borrow_mut();
+                        s.songs_dir = base_dir();
+                        s.library = SongLibrary::scan(&s.songs_dir);
+                        // Update rewrote source files on disk → combined cache is stale.
+                        render_ly::invalidate_all_combined_cache();
+                        s.rebuild_slides();
+                    }
+                    refresh_display(&state, &widgets);
+                }
+                Err(e) => {
+                    eprintln!("Song update failed: {e}");
+                    let dialog = gtk::MessageDialog::new(
+                        Some(&window),
+                        gtk::DialogFlags::MODAL,
+                        gtk::MessageType::Warning,
+                        gtk::ButtonsType::Ok,
+                        &format!("The song update could not be installed:\n{e}"),
+                    );
+                    dialog.connect_response(|dlg, _| dlg.close());
+                    dialog.show();
+                }
+            }
+        });
+    });
+    dialog.show();
+}
+
 fn is_ccli_license(text: &str) -> bool {
     !text.is_empty() && text.chars().all(|c| c.is_ascii_digit())
 }
@@ -792,6 +1026,30 @@ fn show_settings(parent: &gtk::ApplicationWindow, state: &Rc<RefCell<AppState>>,
     license_entry.set_tooltip_text(Some("Leave empty to be asked at the next startup"));
     grid.attach(&license_label, 0, 1, 1, 1);
     grid.attach(&license_entry, 1, 1, 1, 1);
+
+    let prefs = crate::preferences::load();
+    let check_updates = gtk::CheckButton::with_label("Check for updates when starting");
+    check_updates.set_active(prefs.check_updates);
+    check_updates.connect_toggled(|b| update_prefs(|p| p.check_updates = b.is_active()));
+    grid.attach(&check_updates, 0, 2, 2, 1);
+
+    let auto_install = gtk::CheckButton::with_label("Install app updates automatically when closing");
+    auto_install.set_active(prefs.auto_install_app_updates);
+    auto_install.connect_toggled(|b| update_prefs(|p| p.auto_install_app_updates = b.is_active()));
+    grid.attach(&auto_install, 0, 3, 2, 1);
+
+    let songs_version = if crate::model::data_dir_mode() {
+        crate::updater::current_local_version().unwrap_or_else(|| "none".into())
+    } else {
+        "local folder".into()
+    };
+    let version_label = gtk::Label::new(Some(&format!(
+        "Version {}, songs {songs_version}",
+        crate::manifest::APP_VERSION
+    )));
+    version_label.set_halign(gtk::Align::Start);
+    version_label.add_css_class("dim-label");
+    grid.attach(&version_label, 0, 4, 2, 1);
 
 
     let allow_export = gtk::CheckButton::with_label("Allow PowerPoint export");
@@ -1575,7 +1833,7 @@ Put <tt>(</tt> after the first note and <tt>)</tt> after the last note:
                 return glib::Propagation::Proceed;
             }
 
-            if crate::updater::GITHUB_PAT.is_empty() {
+            if !crate::updater::can_share_edits() {
                 let dialog = gtk::MessageDialog::new(
                     Some(win),
                     gtk::DialogFlags::MODAL,
@@ -1624,6 +1882,7 @@ Put <tt>(</tt> after the first note and <tt>)</tt> after the last note:
     }
 
     window.present();
+    glib::timeout_add_local_once(std::time::Duration::from_secs(3), app_update::mark_started_ok);
 
     // Open the editor panel on startup when requested (mainly for documentation
     // screenshots). Deferred so the paned widget has a real width to split.
@@ -1648,83 +1907,9 @@ Put <tt>(</tt> after the first note and <tt>)</tt> after the last note:
                 let state = state.clone();
                 let widgets = widgets.clone();
                 Rc::new(move || {
-                    if !cli_update { return; }
-                    let window = window.clone();
-                    let state = state.clone();
-                    let widgets = widgets.clone();
-                    let (tx, rx) = std::sync::mpsc::channel();
-                    std::thread::spawn(move || {
-                        let _ = tx.send(check_for_update());
-                    });
-                    glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
-                        match rx.try_recv() {
-                            Ok(Ok(Some((tag, asset_url)))) => {
-                                let dialog = gtk::MessageDialog::new(
-                                    Some(&window),
-                                    gtk::DialogFlags::MODAL,
-                                    gtk::MessageType::Question,
-                                    gtk::ButtonsType::YesNo,
-                                    &format!("Song data update available: {tag}\nDownload and install?"),
-                                );
-                                let window2 = window.clone();
-                                let state2 = state.clone();
-                                let widgets2 = widgets.clone();
-                                let asset_url = Rc::new(asset_url);
-                                dialog.connect_response(move |dlg, resp| {
-                                    dlg.close();
-                                    if resp == gtk::ResponseType::Yes {
-                                        let asset_url = (*asset_url).clone();
-                                        let progress = gtk::MessageDialog::new(
-                                            Some(&window2),
-                                            gtk::DialogFlags::MODAL,
-                                            gtk::MessageType::Info,
-                                            gtk::ButtonsType::None,
-                                            "Downloading update...",
-                                        );
-                                        progress.show();
-
-                                        let tag2 = tag.clone();
-                                        let (tx2, rx2) = std::sync::mpsc::channel();
-                                        std::thread::spawn(move || {
-                                            let _ = tx2.send(download_and_extract(&asset_url, &tag2));
-                                        });
-
-                                        let state3 = state2.clone();
-                                        let widgets3 = widgets2.clone();
-                                        glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
-                                            match rx2.try_recv() {
-                                                Ok(Ok(())) => {
-                                                    progress.close();
-                                                    {
-                                                        let mut s = state3.borrow_mut();
-                                                        s.songs_dir = base_dir();
-                                                        s.library = SongLibrary::scan(&s.songs_dir);
-                                                        // Update rewrote source files on disk → combined cache is stale.
-                                                        render_ly::invalidate_all_combined_cache();
-                                                        s.rebuild_slides();
-                                                    }
-                                                    refresh_display(&state3, &widgets3);
-                                                    glib::ControlFlow::Break
-                                                }
-                                                Ok(Err(e)) => {
-                                                    progress.close();
-                                                    eprintln!("Update failed: {e}");
-                                                    glib::ControlFlow::Break
-                                                }
-                                                Err(std::sync::mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
-                                                Err(_) => { progress.close(); glib::ControlFlow::Break }
-                                            }
-                                        });
-                                    }
-                                });
-                                dialog.show();
-                                glib::ControlFlow::Break
-                            }
-                            Ok(_) => glib::ControlFlow::Break,
-                            Err(std::sync::mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
-                            Err(_) => glib::ControlFlow::Break,
-                        }
-                    });
+                    if cli_update && crate::preferences::load().check_updates {
+                        check_for_updates(&window, &state, &widgets);
+                    }
                 })
             };
 

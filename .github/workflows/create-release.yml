@@ -50,10 +50,13 @@ jobs:
   release:
     needs: [tag, build]
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/download-artifact@v4
         with:
@@ -71,6 +74,48 @@ jobs:
         with:
           name: userguide
 
+      - name: Package songs
+        run: zip -qr songs.zip lilypond lyrics
+
+      - name: Write update manifest
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: |
+          export APP_VERSION="$(sh .github/app_version.sh)"
+          export DATA_VERSION="$TAG-${GITHUB_SHA::7}"
+          export DATA_FORMAT="$(cat data_format.txt)"
+          python3 - <<'PY'
+          import hashlib, json, os
+          assets = {}
+          for name in ["songs.zip", "bop-linux.zip", "bop-windows.zip", "BookOfPraise-Setup.exe"]:
+              data = open(name, "rb").read()
+              assets[name] = {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+          manifest = {
+              "tag": os.environ["TAG"],
+              "app_version": os.environ["APP_VERSION"],
+              "data_version": os.environ["DATA_VERSION"],
+              "data_format": int(os.environ["DATA_FORMAT"]),
+              "assets": assets,
+              "notes": "",
+          }
+          with open("manifest.json", "w") as f:
+              json.dump(manifest, f, indent=2)
+          PY
+          cat manifest.json
+
+      - name: Sign update manifest
+        env:
+          BOP_SIGNING_KEY: ${{ secrets.BOP_SIGNING_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$BOP_SIGNING_KEY" > signing-key.pem
+          openssl pkeyutl -sign -inkey signing-key.pem -rawin -in manifest.json -out manifest.json.sig
+          rm signing-key.pem
+          # Verify against the public key the app ships with, exactly as the app will.
+          { printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; base64 -d assets/update_public_key.txt; } \
+            | openssl pkey -pubin -inform DER -out update-public-key.pem
+          openssl pkeyutl -verify -pubin -inkey update-public-key.pem -rawin -in manifest.json -sigfile manifest.json.sig
+
       - name: Delete existing release if present
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -85,6 +130,9 @@ jobs:
             bop-windows.zip \
             BookOfPraise-Setup.exe \
             BookOfPraise-UserGuide.pdf \
+            songs.zip \
+            manifest.json \
+            manifest.json.sig \
             --target ${{ github.sha }} \
             --title "${{ needs.tag.outputs.tag }}" \
             --notes "Release ${{ needs.tag.outputs.tag }}"

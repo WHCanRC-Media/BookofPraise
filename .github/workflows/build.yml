@@ -18,6 +18,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute versions
+        shell: bash
+        run: |
+          echo "BOP_APP_VERSION=$(sh .github/app_version.sh)" >> "$GITHUB_ENV"
+          echo "BOP_DATA_VERSION=${{ inputs.version || 'dev' }}-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
 
       - name: Install GTK4 dev libraries
         run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev
@@ -25,20 +33,24 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
 
-      - name: Diag BOP_PAT
-        run: echo "BOP_PAT_LEN=${#BOP_PAT}"
+      - name: Check GitHub App secrets
+        run: test -n "$BOP_APP_ID" && test -n "$BOP_APP_PRIVATE_KEY"
         env:
-          BOP_PAT: ${{ secrets.BOP_PAT }}
+          BOP_APP_ID: ${{ secrets.BOP_APP_ID }}
+          BOP_APP_PRIVATE_KEY: ${{ secrets.BOP_APP_PRIVATE_KEY }}
 
       - name: Build
         run: cargo build --release --features auto-update
         env:
-          BOP_PAT: ${{ secrets.BOP_PAT }}
+          BOP_APP_ID: ${{ secrets.BOP_APP_ID }}
+          BOP_APP_PRIVATE_KEY: ${{ secrets.BOP_APP_PRIVATE_KEY }}
 
       - name: Assemble distribution
         run: |
           mkdir -p dist
           cp target/release/bop dist/
+          cp -r lilypond lyrics dist/
+          echo "$BOP_DATA_VERSION" > dist/songs_version.txt
 
       - name: Zip
         run: cd dist && zip -r ../bop-linux.zip .
@@ -56,6 +68,14 @@ jobs:
         shell: msys2 {0}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute versions
+        shell: bash
+        run: |
+          echo "BOP_APP_VERSION=$(sh .github/app_version.sh)" >> "$GITHUB_ENV"
+          echo "BOP_DATA_VERSION=${{ inputs.version || 'dev' }}-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
 
       - uses: msys2/setup-msys2@v2
         with:
@@ -71,21 +91,25 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Diag BOP_PAT
-        run: echo "BOP_PAT_LEN=${#BOP_PAT}"
+      - name: Check GitHub App secrets
+        run: test -n "$BOP_APP_ID" && test -n "$BOP_APP_PRIVATE_KEY"
         env:
-          BOP_PAT: ${{ secrets.BOP_PAT }}
+          BOP_APP_ID: ${{ secrets.BOP_APP_ID }}
+          BOP_APP_PRIVATE_KEY: ${{ secrets.BOP_APP_PRIVATE_KEY }}
 
       - name: Build
         run: cargo build --release --features auto-update
         env:
-          BOP_PAT: ${{ secrets.BOP_PAT }}
+          BOP_APP_ID: ${{ secrets.BOP_APP_ID }}
+          BOP_APP_PRIVATE_KEY: ${{ secrets.BOP_APP_PRIVATE_KEY }}
 
       - name: Assemble distribution
         run: |
           mkdir -p dist
           cp target/release/bop.exe dist/
           cp target/release/*.dll dist/
+          cp -r lilypond lyrics dist/
+          echo "$BOP_DATA_VERSION" > dist/songs_version.txt
 
           # Bundle GDK pixbuf loaders and GTK schemas
           cp -r /$MSYSTEM/lib/gdk-pixbuf-2.0 dist/lib/gdk-pixbuf-2.0 2>/dev/null || true

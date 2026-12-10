@@ -58,3 +58,5 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: deskto
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; Relaunch after the app's own silent update.
+Filename: "{app}\{#AppExeName}"; Flags: nowait; Check: WizardSilent

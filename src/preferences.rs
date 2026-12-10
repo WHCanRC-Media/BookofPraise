@@ -8,6 +8,9 @@ pub struct Preferences {
     pub pptx_template: Option<PathBuf>,
     pub allow_pptx_export: bool,
     pub lyrics_magnification: f64,
+    pub check_updates: bool,
+    pub auto_install_app_updates: bool,
+    pub skipped_app_version: Option<String>,
 }
 
 impl Default for Preferences {
@@ -17,6 +20,9 @@ impl Default for Preferences {
             pptx_template: None,
             allow_pptx_export: false,
             lyrics_magnification: 1.0,
+            check_updates: true,
+            auto_install_app_updates: false,
+            skipped_app_version: None,
         }
     }
 }
