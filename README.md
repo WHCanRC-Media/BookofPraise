@@ -155,6 +155,41 @@ To check the app credentials without building a release:
 BOP_APP_ID=<app id> BOP_APP_PRIVATE_KEY_FILE=<key>.pem cargo test -- --ignored
 ```
 
+## Updates
+
+Release builds check the latest GitHub release at startup and can update both
+the songs and the program itself.
+
+- Each release publishes `songs.zip`, a `manifest.json` describing the release
+  (app version, song version, song data format and the SHA-256 of every
+  download), and `manifest.json.sig`, an ed25519 signature of the manifest.
+- The app accepts a manifest only if the signature matches the public key in
+  [`assets/update_public_key.txt`](assets/update_public_key.txt), and every
+  download only if it matches the manifest.
+- The private key is the `BOP_SIGNING_KEY` secret in the repository's
+  `release` environment, which only `master` can use. Keep an offline backup:
+  if it is lost, a new key means shipping a new public key, and every install
+  must be updated by hand once.
+- The app version comes from the last commit that touched the program
+  ([`.github/app_version.sh`](.github/app_version.sh)), so song-only releases
+  don't offer an app update.
+- Raise [`data_format.txt`](data_format.txt) and `SUPPORTED_DATA_FORMAT` in
+  `src/manifest.rs` together when the song files change in a way older
+  versions can't read; older versions then skip those songs until their app is
+  updated.
+- Song updates are unpacked to a staging folder and swapped in; the previous
+  songs are kept as `lilypond.prev` in the data folder. If songs were edited
+  locally and not shared, the app asks before replacing them.
+- App updates are downloaded in the background and installed when the app
+  closes: the installer runs silently on Windows, and on Linux the program is
+  replaced in place, with the previous one kept as `bop.old`. A Linux update
+  that fails to start twice is rolled back. Portable Windows copies only show
+  a download link.
+
+To try updates against a local test release, build with
+`BOP_UPDATE_PUBLIC_KEY=<base64 test public key>` and `BOP_APP_VERSION=<version>`,
+then run with `--update` and `BOP_RELEASE_URL=http://127.0.0.1:<port>/releases`.
+
 ## User guide
 
 The PDF user guide is built with `asciidoctor-pdf`:

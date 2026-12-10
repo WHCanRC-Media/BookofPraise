@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod app_update;
 mod lyric_check;
+mod manifest;
 mod model;
 mod preferences;
 mod render_ly;
@@ -31,6 +33,10 @@ fn main() -> glib::ExitCode {
     let cli = Cli::parse();
     if cli.update {
         model::enable_data_dir_mode();
+        if app_update::roll_back_failed_update() {
+            return glib::ExitCode::SUCCESS;
+        }
+        updater::seed_bundled_songs();
     }
     if cli.force_one_slide {
         render_ly::enable_force_one_slide();
@@ -51,5 +57,7 @@ fn main() -> glib::ExitCode {
     });
     let cli = Rc::new(cli);
     app.connect_activate(move |app| ui::build_ui(app, &cli));
-    app.run_with_args::<&str>(&[])
+    let code = app.run_with_args::<&str>(&[]);
+    app_update::run_pending_install();
+    code
 }

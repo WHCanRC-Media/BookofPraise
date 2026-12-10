@@ -171,6 +171,7 @@ dependencies = [
  "lettre",
  "regex",
  "resvg",
+ "ring",
  "serde",
  "serde_json",
  "serde_yaml",

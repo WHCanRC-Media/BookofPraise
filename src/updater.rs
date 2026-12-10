@@ -1,11 +1,13 @@
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use base64::Engine as _;
 use lettre::message::{header::ContentType, Attachment, MultiPart, SinglePart};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{Message, SmtpTransport, Transport};
+
+use crate::manifest::Manifest;
 
 pub const GITHUB_REPO: &str = "WHCanRC-Media/BookofPraise";
 #[cfg(feature = "auto-update")]
@@ -17,6 +19,9 @@ const APP_ID: &str = "";
 #[cfg(not(feature = "auto-update"))]
 const APP_PRIVATE_KEY: &str = "";
 const VERSION_FILE: &str = "lilypond_version.txt";
+const HASHES_FILE: &str = "songs_hashes.json";
+const BUNDLED_VERSION_FILE: &str = "songs_version.txt";
+const SONG_DIRS: [&str; 2] = ["lilypond", "lyrics"];
 
 /// Root directory for update operations (version file + extracted content).
 fn update_root() -> PathBuf {
@@ -25,97 +30,179 @@ fn update_root() -> PathBuf {
     dir
 }
 
-/// Read the locally stored version tag from `lilypond_version.txt`.
+/// The song-data version installed in the data folder.
 pub fn current_local_version() -> Option<String> {
     let path = update_root().join(VERSION_FILE);
     std::fs::read_to_string(path).ok().map(|s| s.trim().to_string())
 }
 
-/// Persist the given version tag to `lilypond_version.txt` for future update checks.
-fn save_local_version(tag: &str) {
-    let _ = std::fs::write(update_root().join(VERSION_FILE), tag);
+fn save_local_version(root: &Path, version: &str) {
+    let _ = std::fs::write(root.join(VERSION_FILE), version);
 }
 
-#[derive(serde::Deserialize)]
-struct ReleaseInfo {
-    tag_name: String,
-    zipball_url: String,
+/// Whether the latest release carries different songs that this build can read.
+pub fn songs_update_available(manifest: &Manifest) -> bool {
+    manifest.songs_compatible() && current_local_version().as_deref() != Some(manifest.data_version.as_str())
 }
 
-/// Check GitHub for a newer release. Returns (tag, asset_download_url) if available.
-pub fn check_for_update() -> Result<Option<(String, String)>, String> {
-    let url = format!("https://api.github.com/repos/{GITHUB_REPO}/releases/latest");
-    let resp = ureq::get(&url)
-        .set("Accept", "application/vnd.github+json")
-        .set("User-Agent", "bop-rustapp")
-        .call()
-        .map_err(|e| format!("API request failed: {e}"))?;
+pub fn install_songs(manifest: &Manifest) -> Result<(), String> {
+    let zip = crate::manifest::download_asset(manifest, "songs.zip")?;
+    install_songs_zip(&update_root(), &zip, &manifest.data_version)
+}
 
-    let release: ReleaseInfo = resp.into_json().map_err(|e| format!("JSON parse error: {e}"))?;
-
-    let local = current_local_version();
-    if local.as_deref() == Some(&release.tag_name) {
-        return Ok(None);
+/// Unpack into a staging folder, then swap it in, so an interrupted update
+/// never leaves half-replaced songs. The previous songs stay in `*.prev`.
+fn install_songs_zip(root: &Path, zip_bytes: &[u8], version: &str) -> Result<(), String> {
+    let staging = root.join("update-staging");
+    let _ = std::fs::remove_dir_all(&staging);
+    extract_zip(zip_bytes, &staging)?;
+    if !staging.join("lilypond").is_dir() {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err("songs.zip has no lilypond folder".into());
     }
-
-    Ok(Some((release.tag_name, release.zipball_url)))
+    let swapped = swap_in(root, &staging);
+    let _ = std::fs::remove_dir_all(&staging);
+    swapped?;
+    save_song_hashes(root);
+    save_local_version(root, version);
+    Ok(())
 }
 
-/// Download the source-code zip from a GitHub release and extract the
-/// `lilypond/` and `lyrics/` directories, replacing the local copies.
-pub fn download_and_extract(zipball_url: &str, tag: &str) -> Result<(), String> {
-    let resp = ureq::get(zipball_url)
-        .set("Accept", "application/vnd.github+json")
-        .set("User-Agent", "bop-rustapp")
-        .call()
-        .map_err(|e| format!("Download failed: {e}"))?;
-
-    let mut bytes = Vec::new();
-    resp.into_reader()
-        .read_to_end(&mut bytes)
-        .map_err(|e| format!("Read failed: {e}"))?;
-
-    // The parent directory that contains lilypond/ and lyrics/
-    let root = update_root();
-
-    let cursor = std::io::Cursor::new(bytes);
-    let mut archive = zip::ZipArchive::new(cursor).map_err(|e| format!("Zip error: {e}"))?;
+fn extract_zip(zip_bytes: &[u8], dest: &Path) -> Result<(), String> {
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip_bytes))
+        .map_err(|e| format!("Zip error: {e}"))?;
     for i in 0..archive.len() {
         let mut file = archive.by_index(i).map_err(|e| format!("Zip entry error: {e}"))?;
-        let name = file.name().to_string();
-
-        // Strip the variable top-level prefix (e.g. "owner-repo-sha/")
-        let after_prefix = match name.find('/') {
-            Some(pos) => &name[pos + 1..],
-            None => continue,
-        };
-
-        // Only extract lilypond/ and lyrics/ directories
-        let rel = if let Some(rest) = after_prefix.strip_prefix("lilypond/") {
-            if rest.is_empty() { continue; }
-            PathBuf::from("lilypond").join(rest)
-        } else if let Some(rest) = after_prefix.strip_prefix("lyrics/") {
-            if rest.is_empty() { continue; }
-            PathBuf::from("lyrics").join(rest)
-        } else {
-            continue;
-        };
-
-        let out_path = root.join(&rel);
+        let Some(rel) = file.enclosed_name() else { continue };
+        let out_path = dest.join(rel);
         if file.is_dir() {
-            let _ = std::fs::create_dir_all(&out_path);
+            std::fs::create_dir_all(&out_path).map_err(|e| format!("Create dir error: {e}"))?;
         } else {
             if let Some(parent) = out_path.parent() {
-                let _ = std::fs::create_dir_all(parent);
+                std::fs::create_dir_all(parent).map_err(|e| format!("Create dir error: {e}"))?;
             }
             let mut buf = Vec::new();
             file.read_to_end(&mut buf).map_err(|e| format!("Extract read error: {e}"))?;
             std::fs::write(&out_path, buf).map_err(|e| format!("Write error: {e}"))?;
         }
     }
-
-    save_local_version(tag);
     Ok(())
+}
+
+fn swap_in(root: &Path, staging: &Path) -> Result<(), String> {
+    for dir in SONG_DIRS {
+        let new = staging.join(dir);
+        if !new.exists() {
+            continue;
+        }
+        let live = root.join(dir);
+        let prev = root.join(format!("{dir}.prev"));
+        let _ = std::fs::remove_dir_all(&prev);
+        if live.exists() {
+            std::fs::rename(&live, &prev).map_err(|e| format!("Moving old {dir} aside failed: {e}"))?;
+        }
+        if let Err(e) = std::fs::rename(&new, &live) {
+            let _ = std::fs::rename(&prev, &live);
+            return Err(format!("Moving new {dir} into place failed: {e}"));
+        }
+    }
+    Ok(())
+}
+
+fn collect_files(dir: &Path, rel: &str, out: &mut Vec<(String, PathBuf)>) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let rel = format!("{rel}/{name}");
+        let path = entry.path();
+        if path.is_dir() {
+            collect_files(&path, &rel, out);
+        } else {
+            out.push((rel, path));
+        }
+    }
+}
+
+fn song_file_hashes(root: &Path) -> BTreeMap<String, String> {
+    let mut files = Vec::new();
+    for dir in SONG_DIRS {
+        collect_files(&root.join(dir), dir, &mut files);
+    }
+    files
+        .into_iter()
+        .filter_map(|(rel, path)| std::fs::read(path).ok().map(|b| (rel, crate::manifest::sha256_hex(&b))))
+        .collect()
+}
+
+fn save_song_hashes(root: &Path) {
+    if let Ok(json) = serde_json::to_string(&song_file_hashes(root)) {
+        let _ = std::fs::write(root.join(HASHES_FILE), json);
+    }
+}
+
+/// Song folders changed on this PC since the songs were last installed, which
+/// an update would overwrite.
+pub fn locally_edited_songs() -> Vec<String> {
+    edited_songs(&update_root())
+}
+
+fn edited_songs(root: &Path) -> Vec<String> {
+    let Some(saved) = std::fs::read_to_string(root.join(HASHES_FILE))
+        .ok()
+        .and_then(|s| serde_json::from_str::<BTreeMap<String, String>>(&s).ok())
+    else {
+        return Vec::new();
+    };
+    let current = song_file_hashes(root);
+    let songs: BTreeSet<String> = saved
+        .keys()
+        .chain(current.keys())
+        .filter(|k| saved.get(*k) != current.get(*k))
+        .filter_map(|k| k.strip_prefix("lilypond/").and_then(|r| r.split('/').next()).map(str::to_string))
+        .collect();
+    songs.into_iter().collect()
+}
+
+fn copy_dir(src: &Path, dst: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dst)?;
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let target = dst.join(entry.file_name());
+        if entry.path().is_dir() {
+            copy_dir(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+/// On first run, copy the songs shipped next to the program into the data
+/// folder, so a new install works offline.
+pub fn seed_bundled_songs() {
+    let root = update_root();
+    if root.join("lilypond").exists() {
+        return;
+    }
+    let Some(exe_dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) else {
+        return;
+    };
+    if !exe_dir.join("lilypond").is_dir() {
+        return;
+    }
+    for dir in SONG_DIRS {
+        let src = exe_dir.join(dir);
+        if src.is_dir() {
+            if let Err(e) = copy_dir(&src, &root.join(dir)) {
+                eprintln!("Copying bundled {dir} failed: {e}");
+                return;
+            }
+        }
+    }
+    let version = std::fs::read_to_string(exe_dir.join(BUNDLED_VERSION_FILE))
+        .map(|s| s.trim().to_string())
+        .unwrap_or_else(|_| "bundled".into());
+    save_song_hashes(&root);
+    save_local_version(&root, &version);
 }
 
 // ── GitHub API helpers ───────────────────────────────────────────────
@@ -475,6 +562,67 @@ pub fn email_hymn_usage(to_address: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
+        let mut buf = std::io::Cursor::new(Vec::new());
+        let mut zip = zip::ZipWriter::new(&mut buf);
+        for (name, body) in files {
+            zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            std::io::Write::write_all(&mut zip, body.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+        buf.into_inner()
+    }
+
+    #[test]
+    fn song_update_replaces_folders_and_keeps_previous() {
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path();
+        std::fs::create_dir_all(root.join("lilypond/psalm2")).unwrap();
+        std::fs::write(root.join("lilypond/psalm2/song.yaml"), "old").unwrap();
+
+        let zip = zip_of(&[("lilypond/psalm1/song.yaml", "new"), ("lyrics/psalm1.txt", "words")]);
+        install_songs_zip(root, &zip, "20261210-abc1234").unwrap();
+
+        assert_eq!(std::fs::read_to_string(root.join("lilypond/psalm1/song.yaml")).unwrap(), "new");
+        assert!(!root.join("lilypond/psalm2").exists());
+        assert!(root.join("lilypond.prev/psalm2/song.yaml").exists());
+        assert!(root.join("lyrics/psalm1.txt").exists());
+        assert!(!root.join("update-staging").exists());
+        assert_eq!(std::fs::read_to_string(root.join(VERSION_FILE)).unwrap(), "20261210-abc1234");
+    }
+
+    #[test]
+    fn detects_songs_edited_since_install() {
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path();
+        let zip = zip_of(&[("lilypond/psalm1/song.yaml", "a"), ("lilypond/hymn3/song.yaml", "b")]);
+        install_songs_zip(root, &zip, "v1").unwrap();
+        assert!(edited_songs(root).is_empty());
+
+        std::fs::write(root.join("lilypond/hymn3/song.yaml"), "edited").unwrap();
+        assert_eq!(edited_songs(root), vec!["hymn3".to_string()]);
+    }
+
+    #[test]
+    fn song_zip_without_lilypond_is_rejected_and_nothing_changes() {
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path();
+        std::fs::create_dir_all(root.join("lilypond/psalm1")).unwrap();
+        let zip = zip_of(&[("lyrics/psalm1.txt", "words")]);
+        assert!(install_songs_zip(root, &zip, "v2").is_err());
+        assert!(root.join("lilypond/psalm1").exists());
+        assert!(!root.join(VERSION_FILE).exists());
+    }
+
+    #[test]
+    fn zip_entries_outside_the_folder_are_ignored() {
+        let root = tempfile::tempdir().unwrap();
+        let dest = root.path().join("out");
+        extract_zip(&zip_of(&[("../escaped.txt", "x"), ("lilypond/ok.txt", "y")]), &dest).unwrap();
+        assert!(!root.path().join("escaped.txt").exists());
+        assert!(dest.join("lilypond/ok.txt").exists());
+    }
 
     /// Run with BOP_APP_ID and BOP_APP_PRIVATE_KEY_FILE set: `cargo test -- --ignored`.
     #[test]

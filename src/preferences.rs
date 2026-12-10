@@ -6,6 +6,9 @@ use std::path::PathBuf;
 pub struct Preferences {
     pub ccli_license: Option<String>,
     pub lyrics_magnification: f64,
+    pub check_updates: bool,
+    pub auto_install_app_updates: bool,
+    pub skipped_app_version: Option<String>,
 }
 
 impl Default for Preferences {
@@ -13,6 +16,9 @@ impl Default for Preferences {
         Self {
             ccli_license: None,
             lyrics_magnification: 1.0,
+            check_updates: true,
+            auto_install_app_updates: false,
+            skipped_app_version: None,
         }
     }
 }
