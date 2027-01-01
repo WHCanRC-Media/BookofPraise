@@ -1,0 +1,607 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.2" width="105.51mm" height="67.65mm" viewBox="0.0000 -0.0210 60.0437 38.4946">
+<style type="text/css">
+<![CDATA[
+tspan { white-space: pre; }
+]]>
+</style>
+<g transform="translate(0.0000, 5.7790)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.9303" y2="0"/>
+</g>
+<g transform="translate(0.0000, 4.7790)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.9303" y2="0"/>
+</g>
+<g transform="translate(0.0000, 3.7790)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.9303" y2="0"/>
+</g>
+<g transform="translate(0.0000, 2.7790)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.9303" y2="0"/>
+</g>
+<g transform="translate(0.0000, 1.7790)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.9303" y2="0"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:22:34:35">
+<g transform="translate(31.8812, 3.2790)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(43.1550, 3.7790)">
+<rect x="-0.0650" y="0.2590" width="0.1300" height="3.0743" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:34:28:29">
+<g transform="translate(40.3302, 9.2790)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>name</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:22:40:41">
+<g transform="translate(43.0900, 3.7790)">
+<path transform="scale(0.0040, -0.0040)" d="M314 65c0 23 -19 41 -42 41c-39 0 -204 -110 -231 -143c-7 -8 -10 -18 -10 -28c0 -23 19 -41 42 -41c39 0 203 110 230 143c7 8 11 18 11 28zM262 136c41 0 82 -14 82 -71c0 -26 -16 -112 -74 -151c-25 -17 -87 -50 -187 -50c-41 0 -83 14 -83 71c0 26 16 112 74 151
+c25 17 88 50 188 50z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(36.4422, 3.7790)">
+<rect x="-0.0650" y="-0.3139" width="0.1300" height="3.3139" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:34:23:24">
+<g transform="translate(34.1783, 9.2790)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>your</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:22:37:38">
+<g transform="translate(36.3772, 3.2790)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(31.9462, 3.7790)">
+<rect x="-0.0650" y="-0.3139" width="0.1300" height="3.3139" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:34:20:21">
+<g transform="translate(31.3383, 9.2790)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>in</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:22:103:104">
+<g transform="translate(55.8822, 3.7790)">
+<path transform="scale(0.0040, -0.0040)" d="M365 0h-355c-6 0 -10 4 -10 10v136c0 6 4 10 10 10h355c6 0 10 -4 10 -10v-136c0 -6 -4 -10 -10 -10z" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:34:2:3">
+<g transform="translate(9.8137, 9.2790)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>All</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:22:22:23">
+<g transform="translate(10.7981, 4.7790)">
+<path transform="scale(0.0040, -0.0040)" d="M314 65c0 23 -19 41 -42 41c-39 0 -204 -110 -231 -143c-7 -8 -10 -18 -10 -28c0 -23 19 -41 42 -41c39 0 203 110 230 143c7 8 11 18 11 28zM262 136c41 0 82 -14 82 -71c0 -26 -16 -112 -74 -151c-25 -17 -87 -50 -187 -50c-41 0 -83 14 -83 71c0 26 16 112 74 151
+c25 17 88 50 188 50z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(12.1104, 3.7790)">
+<rect x="-0.0650" y="-2.5000" width="0.1300" height="3.2410" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:16:2:3">
+<g transform="translate(4.3000, 1.7790)">
+<path transform="scale(0.0040, -0.0040)" d="M0 119c0 8 5 15 13 18l46 17v158c0 10 8 19 18 19s19 -9 19 -19v-145l83 31v158c0 10 9 19 19 19s18 -9 18 -19v-145l32 12c2 1 5 1 7 1c11 0 20 -9 20 -20v-60c0 -8 -5 -16 -13 -19l-46 -16v-160l32 11c2 1 5 1 7 1c11 0 20 -9 20 -20v-60c0 -8 -5 -15 -13 -18l-46 -17
+v-158c0 -10 -8 -19 -18 -19s-19 9 -19 19v145l-83 -31v-158c0 -10 -9 -19 -19 -19s-18 9 -18 19v145l-32 -12c-2 -1 -5 -1 -7 -1c-11 0 -20 9 -20 20v60c0 8 5 16 13 19l46 16v160l-32 -11c-2 -1 -5 -1 -7 -1c-11 0 -20 9 -20 20v60zM179 95l-83 -30v-160l83 30v160z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(0.8000, 4.7790)">
+<path transform="scale(0.0040, -0.0040)" d="M266 -635h-6c-108 0 -195 88 -195 197c0 58 53 103 112 103c54 0 95 -47 95 -103c0 -52 -43 -95 -95 -95c-11 0 -21 2 -31 6c26 -39 68 -65 117 -65h4zM461 -203c68 24 113 90 113 164c0 90 -66 179 -173 190c19 -89 48 -242 60 -354zM74 28c0 -145 141 -247 264 -247
+c1 0 47 0 82 6c-7 64 -29 203 -63 364c-79 -8 -124 -61 -124 -119c0 -44 25 -91 81 -123c5 -5 7 -10 7 -15c0 -11 -10 -22 -22 -22c-15 0 -126 62 -126 187c0 88 58 174 160 197c-14 58 -29 117 -46 175c-107 -121 -213 -243 -213 -403zM250 553c-29 96 -52 170 -52 346
+c0 115 55 224 149 292c6 5 14 5 20 0c68 -80 133 -245 133 -358c0 -143 -86 -255 -180 -364c21 -68 39 -138 56 -207c2 0 7 1 13 1c155 0 256 -128 256 -261c0 -113 -74 -212 -180 -246c3 -35 5 -70 5 -105c0 -19 -1 -39 -2 -58c-7 -119 -88 -225 -202 -228l1 43
+c93 2 153 92 159 191c1 18 2 37 2 55c0 31 -1 61 -4 92c-5 -1 -44 -8 -89 -8c-193 0 -333 180 -333 374c0 177 131 306 248 441zM428 916c0 34 1 66 -20 129c-99 -48 -162 -149 -162 -259c0 -52 12 -115 36 -194c80 97 146 198 146 324z" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:34:12:13">
+<g transform="translate(22.0151, 9.2790)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>hope</tspan>
+</text>
+</g>
+</a>
+<g transform="translate(30.2223, 3.7790)">
+<rect x="-0.0650" y="-2.5000" width="0.1300" height="3.3139" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:34:17:18">
+<g transform="translate(28.6109, 9.2790)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>is</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:22:31:32">
+<g transform="translate(28.9831, 4.7790)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(24.5009, 3.7790)">
+<rect x="-0.0650" y="0.1861" width="0.1300" height="3.1472" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:22:28:29">
+<g transform="translate(24.4359, 3.7790)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:22:25:26">
+<g transform="translate(16.8988, 4.2790)">
+<path transform="scale(0.0040, -0.0040)" d="M314 65c0 23 -19 41 -42 41c-39 0 -204 -110 -231 -143c-7 -8 -10 -18 -10 -28c0 -23 19 -41 42 -41c39 0 203 110 230 143c7 8 11 18 11 28zM262 136c41 0 82 -14 82 -71c0 -26 -16 -112 -74 -151c-25 -17 -87 -50 -187 -50c-41 0 -83 14 -83 71c0 26 16 112 74 151
+c25 17 88 50 188 50z" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:34:6:7">
+<g transform="translate(13.6098, 9.2790)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>whose</tspan>
+</text>
+</g>
+</a>
+<g transform="translate(18.2111, 3.7790)">
+<rect x="-0.0650" y="-3.0000" width="0.1300" height="3.2410" ry="0.0400" fill="currentColor"/>
+</g>
+<g transform="translate(0.0000, 15.3277)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.7210" y2="0"/>
+</g>
+<g transform="translate(0.0000, 14.3277)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.7210" y2="0"/>
+</g>
+<g transform="translate(0.0000, 13.3277)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.7210" y2="0"/>
+</g>
+<g transform="translate(0.0000, 12.3277)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.7210" y2="0"/>
+</g>
+<g transform="translate(0.0000, 11.3277)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.7210" y2="0"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:25:36:37">
+<g transform="translate(28.1732, 15.3277)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(48.5402, 13.3277)">
+<rect x="-0.0650" y="-2.5000" width="0.1300" height="3.2410" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:35:41:42">
+<g transform="translate(45.5265, 18.8277)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>ing;</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:25:47:48">
+<g transform="translate(47.2278, 14.3277)">
+<path transform="scale(0.0040, -0.0040)" d="M314 65c0 23 -19 41 -42 41c-39 0 -204 -110 -231 -143c-7 -8 -10 -18 -10 -28c0 -23 19 -41 42 -41c39 0 203 110 230 143c7 8 11 18 11 28zM262 136c41 0 82 -14 82 -71c0 -26 -16 -112 -74 -151c-25 -17 -87 -50 -187 -50c-41 0 -83 14 -83 71c0 26 16 112 74 151
+c25 17 88 50 188 50z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(41.9748, 13.3277)">
+<rect x="-0.0650" y="-2.0000" width="0.1300" height="3.2410" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:35:32:33">
+<g transform="translate(38.1758, 18.8277)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>bless</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:25:42:43">
+<g transform="translate(40.6625, 14.8277)">
+<path transform="scale(0.0040, -0.0040)" d="M314 65c0 23 -19 41 -42 41c-39 0 -204 -110 -231 -143c-7 -8 -10 -18 -10 -28c0 -23 19 -41 42 -41c39 0 203 110 230 143c7 8 11 18 11 28zM262 136c41 0 82 -14 82 -71c0 -26 -16 -112 -74 -151c-25 -17 -87 -50 -187 -50c-41 0 -83 14 -83 71c0 26 16 112 74 151
+c25 17 88 50 188 50z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(35.4619, 13.3277)">
+<rect x="-0.0650" y="-2.5000" width="0.1300" height="3.3139" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:35:27:28">
+<g transform="translate(32.0239, 18.8277)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>your</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:25:39:40">
+<g transform="translate(34.2227, 14.3277)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(29.4124, 13.3277)">
+<rect x="-0.0650" y="-1.5000" width="0.1300" height="3.3139" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:35:22:23">
+<g transform="translate(26.0768, 18.8277)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>with</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:35:38:39">
+<g transform="translate(44.6965, 18.8277)">
+<rect x="0.0000" y="-0.5500" width="0.6600" height="0.1300" ry="0.0400" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:35:15:16">
+<g transform="translate(20.4947, 18.8277)">
+<rect x="0.0000" y="-0.5500" width="0.6600" height="0.1300" ry="0.0400" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:25:78:79">
+<g transform="translate(55.6729, 13.3277)">
+<path transform="scale(0.0040, -0.0040)" d="M365 0h-355c-6 0 -10 4 -10 10v136c0 6 4 10 10 10h355c6 0 10 -4 10 -10v-136c0 -6 -4 -10 -10 -10z" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:35:2:3">
+<g transform="translate(5.7333, 18.8277)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>you</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:25:22:23">
+<g transform="translate(7.2981, 14.3277)">
+<path transform="scale(0.0040, -0.0040)" d="M314 65c0 23 -19 41 -42 41c-39 0 -204 -110 -231 -143c-7 -8 -10 -18 -10 -28c0 -23 19 -41 42 -41c39 0 203 110 230 143c7 8 11 18 11 28zM262 136c41 0 82 -14 82 -71c0 -26 -16 -112 -74 -151c-25 -17 -87 -50 -187 -50c-41 0 -83 14 -83 71c0 26 16 112 74 151
+c25 17 88 50 188 50z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(8.6104, 13.3277)">
+<rect x="-0.0650" y="-2.5000" width="0.1300" height="3.2410" ry="0.0400" fill="currentColor"/>
+</g>
+<g transform="translate(0.8000, 11.3277)">
+<path transform="scale(0.0040, -0.0040)" d="M0 119c0 8 5 15 13 18l46 17v158c0 10 8 19 18 19s19 -9 19 -19v-145l83 31v158c0 10 9 19 19 19s18 -9 18 -19v-145l32 12c2 1 5 1 7 1c11 0 20 -9 20 -20v-60c0 -8 -5 -16 -13 -19l-46 -16v-160l32 11c2 1 5 1 7 1c11 0 20 -9 20 -20v-60c0 -8 -5 -15 -13 -18l-46 -17
+v-158c0 -10 -8 -19 -18 -19s-19 9 -19 19v145l-83 -31v-158c0 -10 -9 -19 -19 -19s-18 9 -18 19v145l-32 -12c-2 -1 -5 -1 -7 -1c-11 0 -20 9 -20 20v60c0 8 5 16 13 19l46 16v160l-32 -11c-2 -1 -5 -1 -7 -1c-11 0 -20 9 -20 20v60zM179 95l-83 -30v-160l83 30v160z" fill="currentColor"/>
+</g>
+<g transform="translate(18.5925, 13.3277)">
+<rect x="-0.0650" y="-2.0000" width="0.1300" height="3.2410" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:35:11:12">
+<g transform="translate(15.6130, 18.8277)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>hon</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:25:28:29">
+<g transform="translate(17.2802, 14.8277)">
+<path transform="scale(0.0040, -0.0040)" d="M314 65c0 23 -19 41 -42 41c-39 0 -204 -110 -231 -143c-7 -8 -10 -18 -10 -28c0 -23 19 -41 42 -41c39 0 203 110 230 143c7 8 11 18 11 28zM262 136c41 0 82 -14 82 -71c0 -26 -16 -112 -74 -151c-25 -17 -87 -50 -187 -50c-41 0 -83 14 -83 71c0 26 16 112 74 151
+c25 17 88 50 188 50z" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:25:33:34">
+<g transform="translate(22.8237, 15.8277)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:35:18:19">
+<g transform="translate(21.3247, 18.8277)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>our</tspan>
+</text>
+</g>
+</a>
+<g transform="translate(13.5137, 13.3277)">
+<rect x="-0.0650" y="-1.5000" width="0.1300" height="3.3139" ry="0.0400" fill="currentColor"/>
+</g>
+<g transform="translate(24.0629, 13.3277)">
+<rect x="-0.0650" y="-1.0000" width="0.1300" height="3.3139" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:35:6:7">
+<g transform="translate(10.6902, 18.8277)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>will</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:25:25:26">
+<g transform="translate(12.2745, 15.3277)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(0.0000, 24.8763)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.6304" y2="0"/>
+</g>
+<g transform="translate(0.0000, 23.8763)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.6304" y2="0"/>
+</g>
+<g transform="translate(0.0000, 22.8763)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.6304" y2="0"/>
+</g>
+<g transform="translate(0.0000, 21.8763)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.6304" y2="0"/>
+</g>
+<g transform="translate(0.0000, 20.8763)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.6304" y2="0"/>
+</g>
+<g transform="translate(39.7555, 22.8763)">
+<rect x="-0.0650" y="-2.5000" width="0.1300" height="3.2410" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:36:39:40">
+<g transform="translate(34.0445, 28.3763)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>shame –</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:27:40:41">
+<g transform="translate(38.4431, 23.8763)">
+<path transform="scale(0.0040, -0.0040)" d="M314 65c0 23 -19 41 -42 41c-39 0 -204 -110 -231 -143c-7 -8 -10 -18 -10 -28c0 -23 19 -41 42 -41c39 0 203 110 230 143c7 8 11 18 11 28zM262 136c41 0 82 -14 82 -71c0 -26 -16 -112 -74 -151c-25 -17 -87 -50 -187 -50c-41 0 -83 14 -83 71c0 26 16 112 74 151
+c25 17 88 50 188 50z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(32.9353, 22.8763)">
+<rect x="-0.0650" y="-3.0000" width="0.1300" height="3.3139" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:36:28:29">
+<g transform="translate(31.1020, 28.3763)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>to</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:27:37:38">
+<g transform="translate(31.6961, 23.3763)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:36:7:8">
+<g transform="translate(10.3760, 28.3763)">
+<rect x="0.0000" y="-0.5500" width="0.6600" height="0.1300" ry="0.0400" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:27:131:132">
+<g transform="translate(55.5824, 22.8763)">
+<path transform="scale(0.0040, -0.0040)" d="M365 0h-355c-6 0 -10 4 -10 10v136c0 6 4 10 10 10h355c6 0 10 -4 10 -10v-136c0 -6 -4 -10 -10 -10z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(27.9821, 22.8763)">
+<rect x="-0.0650" y="0.1861" width="0.1300" height="3.1472" ry="0.0400" fill="currentColor"/>
+</g>
+<g transform="translate(7.3631, 22.8763)">
+<rect x="-0.0650" y="0.2590" width="0.1300" height="3.0743" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:36:2:3">
+<g transform="translate(5.7674, 28.3763)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>trai</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:27:22:23">
+<g transform="translate(7.2981, 22.8763)">
+<path transform="scale(0.0040, -0.0040)" d="M314 65c0 23 -19 41 -42 41c-39 0 -204 -110 -231 -143c-7 -8 -10 -18 -10 -28c0 -23 19 -41 42 -41c39 0 203 110 230 143c7 8 11 18 11 28zM262 136c41 0 82 -14 82 -71c0 -26 -16 -112 -74 -151c-25 -17 -87 -50 -187 -50c-41 0 -83 14 -83 71c0 26 16 112 74 151
+c25 17 88 50 188 50z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(0.8000, 20.8763)">
+<path transform="scale(0.0040, -0.0040)" d="M0 119c0 8 5 15 13 18l46 17v158c0 10 8 19 18 19s19 -9 19 -19v-145l83 31v158c0 10 9 19 19 19s18 -9 18 -19v-145l32 12c2 1 5 1 7 1c11 0 20 -9 20 -20v-60c0 -8 -5 -16 -13 -19l-46 -16v-160l32 11c2 1 5 1 7 1c11 0 20 -9 20 -20v-60c0 -8 -5 -15 -13 -18l-46 -17
+v-158c0 -10 -8 -19 -18 -19s-19 9 -19 19v145l-83 -31v-158c0 -10 -9 -19 -19 -19s-18 9 -18 19v145l-32 -12c-2 -1 -5 -1 -7 -1c-11 0 -20 9 -20 20v60c0 8 5 16 13 19l46 16v160l-32 -11c-2 -1 -5 -1 -7 -1c-11 0 -20 9 -20 20v60zM179 95l-83 -30v-160l83 30v160z" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:27:28:29">
+<g transform="translate(18.2082, 23.8763)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:27:31:32">
+<g transform="translate(23.1480, 22.3763)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:36:19:20">
+<g transform="translate(21.5637, 28.3763)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>will</tspan>
+</text>
+</g>
+</a>
+<g transform="translate(23.2130, 22.8763)">
+<rect x="-0.0650" y="-0.3139" width="0.1300" height="3.3139" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:27:25:26">
+<g transform="translate(12.9928, 22.8763)">
+<path transform="scale(0.0040, -0.0040)" d="M314 65c0 23 -19 41 -42 41c-39 0 -204 -110 -231 -143c-7 -8 -10 -18 -10 -28c0 -23 19 -41 42 -41c39 0 203 110 230 143c7 8 11 18 11 28zM262 136c41 0 82 -14 82 -71c0 -26 -16 -112 -74 -151c-25 -17 -87 -50 -187 -50c-41 0 -83 14 -83 71c0 26 16 112 74 151
+c25 17 88 50 188 50z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(19.4474, 22.8763)">
+<rect x="-0.0650" y="-2.5000" width="0.1300" height="3.3139" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:36:15:16">
+<g transform="translate(16.6068, 28.3763)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>you</tspan>
+</text>
+</g>
+</a>
+<g transform="translate(13.0578, 22.8763)">
+<rect x="-0.0650" y="0.2590" width="0.1300" height="3.0743" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:36:10:11">
+<g transform="translate(11.2060, 28.3763)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>tors</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:27:34:35">
+<g transform="translate(27.9171, 22.8763)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:36:24:25">
+<g transform="translate(26.4865, 28.3763)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>put</tspan>
+</text>
+</g>
+</a>
+<g transform="translate(0.0000, 34.4250)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.9937" y2="0"/>
+</g>
+<g transform="translate(0.0000, 33.4250)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.9937" y2="0"/>
+</g>
+<g transform="translate(0.0000, 32.4250)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.9937" y2="0"/>
+</g>
+<g transform="translate(0.0000, 31.4250)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.9937" y2="0"/>
+</g>
+<g transform="translate(0.0000, 30.4250)">
+<line stroke-linejoin="round" stroke-linecap="round" stroke-width="0.1000" stroke="currentColor" x1="0.0500" y1="0" x2="59.9937" y2="0"/>
+</g>
+<g transform="translate(59.4437, 32.4250)">
+<rect x="0.0000" y="-2.0000" width="0.6000" height="4.0000" ry="0.0000" fill="currentColor"/>
+</g>
+<g transform="translate(58.9537, 32.4250)">
+<rect x="0.0000" y="-2.0000" width="0.1900" height="4.0000" ry="0.0000" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:37:49:50">
+<g transform="translate(48.2312, 37.9250)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>ing.</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:29:43:44">
+<g transform="translate(49.6231, 33.4250)">
+<path transform="scale(0.0040, -0.0040)" d="M213 112c-45 0 -69 -34 -69 -88c0 -102 89 -136 134 -136s69 34 69 88c0 102 -89 136 -134 136zM245 136c144 0 246 -65 246 -136s-102 -136 -246 -136s-245 65 -245 136s101 136 245 136z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(44.4747, 32.4250)">
+<rect x="-0.0650" y="-3.0000" width="0.1300" height="3.2410" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:37:40:41">
+<g transform="translate(40.4708, 37.9250)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>gress</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:29:40:41">
+<g transform="translate(43.1623, 32.9250)">
+<path transform="scale(0.0040, -0.0040)" d="M314 65c0 23 -19 41 -42 41c-39 0 -204 -110 -231 -143c-7 -8 -10 -18 -10 -28c0 -23 19 -41 42 -41c39 0 203 110 230 143c7 8 11 18 11 28zM262 136c41 0 82 -14 82 -71c0 -26 -16 -112 -74 -151c-25 -17 -87 -50 -187 -50c-41 0 -83 14 -83 71c0 26 16 112 74 151
+c25 17 88 50 188 50z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(36.7972, 32.4250)">
+<rect x="-0.0650" y="-2.5000" width="0.1300" height="3.3139" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:37:31:32">
+<g transform="translate(32.9494, 37.9250)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>trans</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:29:37:38">
+<g transform="translate(35.5580, 33.4250)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(30.2185, 32.4250)">
+<rect x="-0.0650" y="-3.0000" width="0.1300" height="3.3139" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:37:26:27">
+<g transform="translate(26.7634, 37.9250)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>cuse</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:29:34:35">
+<g transform="translate(28.9793, 32.9250)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:37:46:47">
+<g transform="translate(47.4012, 37.9250)">
+<rect x="0.0000" y="-0.5500" width="0.6600" height="0.1300" ry="0.0400" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:37:37:38">
+<g transform="translate(39.6408, 37.9250)">
+<rect x="0.0000" y="-0.5500" width="0.6600" height="0.1300" ry="0.0400" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:37:23:24">
+<g transform="translate(25.9334, 37.9250)">
+<rect x="0.0000" y="-0.5500" width="0.6600" height="0.1300" ry="0.0400" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:37:13:14">
+<g transform="translate(17.5181, 37.9250)">
+<rect x="0.0000" y="-0.5500" width="0.6600" height="0.1300" ry="0.0400" fill="currentColor"/>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:37:2:3">
+<g transform="translate(4.5724, 37.9250)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>those</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:29:22:23">
+<g transform="translate(7.2981, 32.4250)">
+<path transform="scale(0.0040, -0.0040)" d="M314 65c0 23 -19 41 -42 41c-39 0 -204 -110 -231 -143c-7 -8 -10 -18 -10 -28c0 -23 19 -41 42 -41c39 0 203 110 230 143c7 8 11 18 11 28zM262 136c41 0 82 -14 82 -71c0 -26 -16 -112 -74 -151c-25 -17 -87 -50 -187 -50c-41 0 -83 14 -83 71c0 26 16 112 74 151
+c25 17 88 50 188 50z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(7.3631, 32.4250)">
+<rect x="-0.0650" y="0.2590" width="0.1300" height="3.0743" ry="0.0400" fill="currentColor"/>
+</g>
+<g transform="translate(0.8000, 30.4250)">
+<path transform="scale(0.0040, -0.0040)" d="M0 119c0 8 5 15 13 18l46 17v158c0 10 8 19 18 19s19 -9 19 -19v-145l83 31v158c0 10 9 19 19 19s18 -9 18 -19v-145l32 12c2 1 5 1 7 1c11 0 20 -9 20 -20v-60c0 -8 -5 -16 -13 -19l-46 -16v-160l32 11c2 1 5 1 7 1c11 0 20 -9 20 -20v-60c0 -8 -5 -15 -13 -18l-46 -17
+v-158c0 -10 -8 -19 -18 -19s-19 9 -19 19v145l-83 -31v-158c0 -10 -9 -19 -19 -19s-18 9 -18 19v145l-32 -12c-2 -1 -5 -1 -7 -1c-11 0 -20 9 -20 20v60c0 8 5 16 13 19l46 16v160l-32 -11c-2 -1 -5 -1 -7 -1c-11 0 -20 9 -20 20v60zM179 95l-83 -30v-160l83 30v160z" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:29:31:32">
+<g transform="translate(23.6772, 32.4250)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(19.8096, 32.4250)">
+<rect x="-0.0650" y="-0.3139" width="0.1300" height="3.3139" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:37:16:17">
+<g transform="translate(18.3481, 37.9250)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>out</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:29:28:29">
+<g transform="translate(19.7446, 31.9250)">
+<path transform="scale(0.0040, -0.0040)" d="M218 136c66 0 108 -36 108 -89c0 -89 -113 -183 -218 -183c-66 0 -108 36 -108 89c0 89 113 183 218 183z" fill="currentColor"/>
+</g>
+</a>
+<g transform="translate(13.9759, 32.4250)">
+<rect x="-0.0650" y="-0.7410" width="0.1300" height="3.2410" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:37:20:21">
+<g transform="translate(22.8953, 37.9250)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>ex</tspan>
+</text>
+</g>
+</a>
+<g transform="translate(23.7422, 32.4250)">
+<rect x="-0.0650" y="0.1861" width="0.1300" height="3.1472" ry="0.0400" fill="currentColor"/>
+</g>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:37:8:9">
+<g transform="translate(11.8511, 37.9250)">
+<text font-family="FreeSerif" font-size="2.4697" text-anchor="start" fill="currentColor">
+<tspan>with</tspan>
+</text>
+</g>
+</a>
+<a style="color:inherit;" xlink:href="textedit:///home/runner/work/BookofPraise/BookofPraise/lilypond/psalm25/_combined_1_p1.ly:29:25:26">
+<g transform="translate(13.9109, 31.4250)">
+<path transform="scale(0.0040, -0.0040)" d="M314 65c0 23 -19 41 -42 41c-39 0 -204 -110 -231 -143c-7 -8 -10 -18 -10 -28c0 -23 19 -41 42 -41c39 0 203 110 230 143c7 8 11 18 11 28zM262 136c41 0 82 -14 82 -71c0 -26 -16 -112 -74 -151c-25 -17 -87 -50 -187 -50c-41 0 -83 14 -83 71c0 26 16 112 74 151
+c25 17 88 50 188 50z" fill="currentColor"/>
+</g>
+</a>
+</svg>
